@@ -64,6 +64,31 @@ df1 = df %>%
 
 
 ```
+
+```{r Set Genotypes as colors and labels}
+
+genotype_colors <- c(
+  "WT" = "black", "rr" = "blue", "Tie" = "yellow", "Tie2flox" = "grey", 
+  "GR" = "red", "Vglut" = "green", "Slco" = "lightblue", "Lysm" = "magenta", 
+  "CXC" = "cyan", "CamK" = "darkred", "CD" = "orange","Slco-CD" = "darkgreen"
+)
+
+genotype_labels <- c(
+  "WT" = "WT",
+  "rr" = expression(italic("Il1r1")^"r/r"),
+  "Tie" = expression(italic("Tie2Cre-Il1r1")^"r/r"), 
+  "Tie2flox" = expression(italic("Tie2Cre-Il1r1")^"fl/fl"),
+  "GR" = expression(italic("Il1r1")^"GR/GR"),
+  "Vglut" = expression(italic("Vglut2Cre-Il1r1")^"r/r"), 
+  "Slco" = expression(italic("Slco1c1-iCre-Il1r1")^"r/r"), 
+  "Lysm" = expression(italic("LysmCre-Il1r1")^"r/r"), 
+  "CXC" = expression(italic("Cx3Cr1Cre-Il1r1")^"r/r"),
+  "CamK" = expression(italic("CamKiiCre-Il1r1")^"r/r"), 
+  "CD" = expression(italic("CD4Cre-Il1r1")^"r/r"), 
+  "Slco-CD" = expression(italic("Slco1c1-iCre:CD4Cre-Il1r1")^"r/r")
+)
+```
+
 ```{r Order factored variables}
 
 #Reorder genotypes for graphing/stats
@@ -95,45 +120,122 @@ long_df = long_df %>%
 #Remove Double-cre experiment (Cohort 17) from this data set:  
 long_df_single = long_df %>%
   filter(!Cohort %in% c("17"))
+
 #summarize the data of clinical scores
-summary_df = long_df_single %>%
+summary_df = long_df %>%
   group_by(Genotype, Day) %>%
   summarize(
     MeanScore = mean(as.numeric(as.character(Score)), na.rm = TRUE), #converts Score to numeric to plot mean
     SEM = sd(as.numeric(as.character(Score)), na.rm = TRUE) / sqrt(n()), #converts Score to numeric to plot SEM
     .groups = "drop")
+
+#Onset day in long format
+onsetday = long_df_single %>%
+  group_by(AnimalID, Genotype, Cohort) %>%
+  summarise(
+    Day_of_Onset = {
+      first_day <- Day[Score >= 1]
+      if (length(first_day) > 0) min(first_day) else 55
+    }, 
+    .groups = "drop"
+  )
+
 ```
 
 
-```{r Plot Averages}
-ggplot(summary_df, aes(x = Day, y = MeanScore, color = Genotype)) +
+```{r Plot Figure 1a - Clinical Scores Endothelial contribution to EAE}
+
+summary_endo = summary_df %>%
+  filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco"))
+
+ggplot(summary_endo, aes(x = Day, y = MeanScore, color = Genotype)) +
   geom_line(size = 1) +
   geom_errorbar(aes(ymin = MeanScore - SEM, ymax = MeanScore + SEM), 
                 width = 0.8, position = position_dodge(width = 0.3)) +
   geom_point(position = position_dodge(width = 0.3)) +
-  ylim(0, 4) +
+    ylim(0, 4) +
   labs(       x = "Day",
        y = "Clinical Score") +
   ggtitle("All Genotypes") +
   theme_classic() +
-  scale_color_manual(
-    values = c("WT" = "black", "rr" = "blue", "Tie" = "yellow", "Tie2flox" = "grey", "GR" = "red", "Vglut" = "green", "Slco" = "darkblue", "Lysm" = "magenta", "CXC" = "cyan","CamK" = "darkred","CD" = "orange"),
-    labels = c(
-      "WT" = "WT",
-      "rr" = expression(italic("Il1r1")^"r/r"),
-     "Tie" = expression(italic("Tie2Cre-Il1r1")^"r/r"), 
-      "Tie2flox" = expression(italic("Tie2Cre-Il1r1")^"fl/fl"),
-      "GR"       = expression(italic("Il1r1")^"GR/GR"),
-      "Vglut"    = expression(italic("Vglut2Cre-Il1r1")^"r/r"), 
-      "Slco" = expression(italic("Slco1c1-iCre-Il1r1")^"r/r"), 
-     "Lysm" = expression(italic("LysmCre-Il1r1")^"r/r"), 
-     "CXC" = expression(italic("Cx3Cr1Cre-Il1r1")^"r/r"),
-     "CamK" = expression(italic("CamKiiCre-Il1r1")^"r/r"), 
-     "CD" = expression(italic("CD4Cre-Il1r1")^"r/r")
-    )
+   scale_color_manual(
+    values = genotype_colors,
+    labels = genotype_labels
   )
+
 ```
 
+```{r AUC data for Figure 1c - Endothelial contribution to EAE }
+
+# Creates Genotype linear "trapezoid based" AUC analysis for Fig 1.
+auc_endo <- summary_endo %>%
+  group_by(Genotype) %>%
+  summarize(AUC = auc(x = Day, y = MeanScore, type = "linear"))
+
+# Calculates AUC for each animals then averages
+auc_individual_endo <- long_df_single %>%
+  group_by(AnimalID, Genotype) %>%
+  arrange(Day, .by_group = TRUE) %>%
+  summarize(AUC = auc(x = Day, y = Score, type = "linear"), .groups = "drop")
+
+auc_data <- data.frame(auc_individual)
+
+```
+
+```{r Onset Day for Figure 1b -  Endothelial contribution to EAE}
+
+#onset day data for Figure 1
+onset_endo = onsetday %>%
+  filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco"))
+
+meanonset_endo = onset_endo %>%
+  group_by(Genotype) %>%
+  summarise(
+    Mean_Onset = mean(Day_of_Onset),
+    SEM_Onset = sd(Day_of_Onset) / sqrt(n()),
+    N = n(),
+    .groups = "drop"
+  )
+
+```
+
+
+
+```{r Survival Curve}
+library(survival)
+library(survminer)
+
+# Create event indicator: 1 = reached Score ≥ 1, 0 = censored (never reached, day = 55)
+onset_df <- onsetday %>%
+  mutate(Event = ifelse(Day_of_Onset < 55, 1, 0))
+
+# Relevel so WT is the reference
+onset_df$Genotype <- relevel(factor(onset_df$Genotype), ref = "WT")
+
+# Cox proportional hazards model
+cox_model <- coxph(Surv(Day_of_Onset, Event) ~ Genotype, 
+                   data = onset_df)
+
+summary(cox_model)
+```
+
+
+```{r Plot Onset Day}
+ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, color = Genotype)) +
+  geom_jitter(width = 0.2, size = 2, alpha = 0.8) +
+  stat_summary(fun = mean, geom = "point", size = 3, shape = 18, color = "black") +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.2, color = "black") +
+  labs(title = "Onset Day",
+       x = "Genotype",
+       y = "Disease Onset Day") +
+  theme_classic()+ 
+  scale_color_manual(
+    values = genotype_colors,
+    labels = genotype_labels
+  )
+
+
+```
 
 ```{r Calculate AUC}
 #auc_df_spline <- summary_df %>%
@@ -163,6 +265,8 @@ auc_individual <- long_df %>%
   group_by(AnimalID, Genotype) %>%
   arrange(Day, .by_group = TRUE) %>%
   summarize(AUC = auc(x = Day, y = Score, type = "linear"), .groups = "drop")
+
+
 auc_data <- data.frame(auc_individual)
 
 shapiro.test(auc_individual$AUC)
