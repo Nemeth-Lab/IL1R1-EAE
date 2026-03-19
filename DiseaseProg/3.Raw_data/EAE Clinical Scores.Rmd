@@ -41,8 +41,9 @@ dir()    # list files in the directory                                          
 ```
 
 
-```{r}
+```{r Read Clinical Score to dataframe}
 df <- read_excel("Score_data_and_AUC_estimations.xlsx", sheet = "Transformed")
+df_prolif = read_excel("Proliferation_scores.xlsx")
 
 #Remove scores from day 56 in some experiments
 df = df %>% 
@@ -54,7 +55,6 @@ df = df %>%
 
 #All scores that were originally taken at 0.25 intervals are considered not clinically significant. 
 # Round 0.25 down and 0.75 up. 0.5 intervals will remain constant.
-
 df1 = df %>%
   mutate(across(starts_with("Day"), ~ case_when(
     . %% 1 == 0.25 ~ floor(.),
@@ -94,6 +94,11 @@ genotype_labels <- c(
 #Reorder genotypes for graphing/stats
 df1$Genotype = factor(df1$Genotype, levels = c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco", "Lysm" ,"CXC", "Vglut", "CamK", "CD", "Slco-CD"))
 
+#Reorders variables as factors for lm and glm/mixed-effects models.
+df1$Cage = as.factor(df1$Cage)
+df1$Cohort = as.factor(df1$Cohort)
+df1$Date   = as.Date(df1$Date, format = "%Y-%m-%d")
+
 ```
 
 
@@ -115,13 +120,13 @@ long_df = long_df %>%
 ```
 
 
-```{r Summarize Avg scores by genotype}
+```{r Supplemental Figure 1 - ALL SINGLE GENOTYPES DATA}
 
 #Remove Double-cre experiment (Cohort 17) from this data set:  
 long_df_single = long_df %>%
   filter(!Cohort %in% c("17"))
 
-#summarize the data of clinical scores
+#Summarize the data of clinical scores
 summary_df = long_df %>%
   group_by(Genotype, Day) %>%
   summarize(
@@ -134,40 +139,60 @@ onsetday = long_df_single %>%
   group_by(AnimalID, Genotype, Cohort) %>%
   summarise(
     Day_of_Onset = {
-      first_day <- Day[Score >= 1]
-      if (length(first_day) > 0) min(first_day) else 55
+      first_day <- Day[Score >= 1]    ##Records day in which a Score is >1. 
+      if (length(first_day) > 0) min(first_day) else 55 #Prints day 55 if onset is not reached. 
     }, 
     .groups = "drop"
-  )
+  ) %>%
+   group_by(Genotype) %>% 
+  mutate(
+    Total_n = n(), ##Total number of animals per genotype
+    n_onset = sum(Day_of_Onset < 55)  ) %>% ##All animals per genotype that reach >1 before d55. 
+  ungroup()
 
+#Peak day and score in long format
+peakday = long_df_single %>%
+  group_by(AnimalID, Genotype, Cohort) %>%
+  summarise(
+    Peak_day = {
+      first_day <- Day[Score >= 1]
+      if (length(first_day) > 0) min(first_day) else 55
+    },
+    Peak_score = max(as.numeric(as.character(Score)), na.rm = TRUE),
+    .groups = "drop"
+  )
 ```
 
 
 ```{r Plot Figure 1a - Clinical Scores Endothelial contribution to EAE}
+# (FOR STATS/PEAK SCORE) Filters all endothelial related genotpyes and changes score to numeric. 
+score_endo = long_df_single%>%
+  filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")) %>%
+  mutate(Score = as.numeric(as.character(Score)))
 
+## Mean values of only Endothelial related genotypes
 summary_endo = summary_df %>%
   filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco"))
 
+#Plot clinical score by day for summary_endo
 ggplot(summary_endo, aes(x = Day, y = MeanScore, color = Genotype)) +
   geom_line(size = 1) +
   geom_errorbar(aes(ymin = MeanScore - SEM, ymax = MeanScore + SEM), 
                 width = 0.8, position = position_dodge(width = 0.3)) +
   geom_point(position = position_dodge(width = 0.3)) +
     ylim(0, 4) +
-  labs(       x = "Day",
+  labs( x = "Day",
        y = "Clinical Score") +
-  ggtitle("All Genotypes") +
-  theme_classic() +
+    theme_classic() +
    scale_color_manual(
     values = genotype_colors,
     labels = genotype_labels
   )
 
 ```
+```{r AUC data for Figure 1b - Endothelial contribution to EAE }
 
-```{r AUC data for Figure 1c - Endothelial contribution to EAE }
-
-# Creates Genotype linear "trapezoid based" AUC analysis for Fig 1.
+# Creates linear "trapezoid based" AUC analysis for Fig 1.
 auc_endo <- summary_endo %>%
   group_by(Genotype) %>%
   summarize(AUC = auc(x = Day, y = MeanScore, type = "linear"))
@@ -182,10 +207,28 @@ auc_data <- data.frame(auc_individual)
 
 ```
 
-```{r Onset Day for Figure 1b -  Endothelial contribution to EAE}
+```{r Onset Day for Figure 1c -  Endothelial contribution to EAE}
 
 #onset day data for Figure 1
 onset_endo = onsetday %>%
+  filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco"))
+
+meanonset_endo = onset_endo %>%
+  group_by(Genotype) %>%
+  summarise(
+    Mean_Onset = mean(Day_of_Onset),
+    SEM_Onset = sd(Day_of_Onset) / sqrt(n()),
+    N = n(),
+    .groups = "drop"
+  )
+
+print.AsIs(meanonset_endo)
+```
+
+```{r Peak Score Figure 1c -  Endothelial contribution to EAE}
+
+#onset day data for Figure 1
+peak_endo = onsetday %>%
   filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco"))
 
 meanonset_endo = onset_endo %>%
@@ -266,58 +309,7 @@ auc_individual <- long_df %>%
   arrange(Day, .by_group = TRUE) %>%
   summarize(AUC = auc(x = Day, y = Score, type = "linear"), .groups = "drop")
 
-
-auc_data <- data.frame(auc_individual)
-
-shapiro.test(auc_individual$AUC)
-
-auc_individual_log <- auc_df_linear %>%
-  mutate(log_AUC = log(AUC + 1))
-
-shapiro.test(auc_individual_log$AUC)
-
-library(rstatix)
-
-kruskal.test(AUC ~ Genotype, data = auc_individual_log)
-
-dunn_test(AUC ~ Genotype, data = auc_individual_log, p.adjust.method = "bonferroni")
 ```
-```{r Creating data frame for AUC}
-
-# defining dependent variable (response variable)
-  Dependent_var <- "AUC"
-  response_var <- auc_individual[,which(colnames(auc_individual) == Dependent_var)]
-  
-  # defining independent variables (predictor variables)
-  Dependent_var_pred <-c("Genotype", "AnimalID")
-  pred_var <- auc_individual[,which(colnames(auc_individual) %in% Dependent_var_pred)]
-  
-  # bind response variable into the df with predictor variables
-  data_to_modeling <- data.frame (pred_var,
-                                  "AUC"=response_var)
-  
-  #data_to_modeling$Distance = data_to_modeling$Overall.Running.distance
-  
-  # check the type of data of each column
-  str (data_to_modeling)
-  ### PS: note that when one of the predictors is numeric or character; it should be transformed in a factor
-
-
-{
-  # transforming predictor into a factor
-  data_to_modeling$Genotype <- as.factor (data_to_modeling$Genotype)
-  
-  #data_to_modeling$Time <- as.factor (data_to_modeling$Time)
-  #data_to_modeling$Sex <- as.factor (data_to_modeling$Sex)
-  #data_to_modeling$ID <- as.factor (data_to_modeling$ID)
-  #data_to_modeling$Litter <- as.factor (data_to_modeling$Litter)
-  #data_to_modeling$Cage <- as.factor (data_to_modeling$Cage)
-  
-  str (data_to_modeling)
-}
-```
-
-
 
 ```{r Graph AUC}
 ggplot(auc_df_linear, aes(x = Genotype, y = AUC, color = Genotype)) +
@@ -382,6 +374,59 @@ anova(mod)
   pairwise_tukey
 ```
 
+```{r Plot Figure 2a - Clinical Scores Leukocyte contribution to EAE}
+
+summary_leuko = summary_df %>%
+  filter(Genotype %in% c("Lysm" ,"CXC", "Vglut", "CamK", "CD"))
+
+ggplot(summary_leuko, aes(x = Day, y = MeanScore, color = Genotype)) +
+  geom_line(size = 1) +
+  geom_errorbar(aes(ymin = MeanScore - SEM, ymax = MeanScore + SEM), 
+                width = 0.8, position = position_dodge(width = 0.3)) +
+  geom_point(position = position_dodge(width = 0.3)) +
+    ylim(0, 4) +
+  labs(       x = "Day",
+       y = "Clinical Score") +
+    theme_classic() +
+   scale_color_manual(
+    values = genotype_colors,
+    labels = genotype_labels
+  )
+
+```
+
+```{r AUC data for Figure 2b - Leukocyte contribution to EAE }
+
+# Creates Genotype linear "trapezoid based" AUC analysis for Fig 1.
+auc_leuko <- summary_leuko %>%
+  group_by(Genotype) %>%
+  summarize(AUC = auc(x = Day, y = MeanScore, type = "linear"))
+
+# Calculates AUC for each animals then averages
+auc_individual_leuko <- long_df_single %>%
+  group_by(AnimalID, Genotype) %>%
+  arrange(Day, .by_group = TRUE) %>%
+  summarize(AUC = auc(x = Day, y = Score, type = "linear"), .groups = "drop") %>%
+  filter(Genotype %in% c("Lysm" ,"CXC", "Vglut", "CamK", "CD"))
+
+```
+
+```{r Onset Day for Figure 2c -  Leukocyte contribution to EAE}
+
+#onset day data for Figure 1
+onset_leuko = onsetday %>%
+  filter(Genotype %in% c("Lysm" ,"CXC", "Vglut", "CamK", "CD"))
+
+meanonset_leuko = onset_leuko %>%
+  group_by(Genotype) %>%
+  summarise(
+    Mean_Onset = mean(Day_of_Onset),
+    SEM_Onset = sd(Day_of_Onset) / sqrt(n()),
+    N = n(),
+    .groups = "drop"
+  )
+
+```
 
 
 
