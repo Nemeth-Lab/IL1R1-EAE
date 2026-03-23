@@ -49,6 +49,7 @@ dir()    # list files in the directory                                          
 
 ```{r Read data to dataframes with edits}
 df <- read_excel("Score_data_and_AUC_estimations.xlsx", sheet = "Transformed")
+
 weights = read_excel("Score_data_and_AUC_estimations.xlsx", sheet = "Transformed_weight")
 df_prolif = read_excel("Proliferation_scores.xlsx") ##Experiments with proliferation data
 
