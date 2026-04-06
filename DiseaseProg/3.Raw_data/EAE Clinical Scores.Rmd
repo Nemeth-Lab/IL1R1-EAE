@@ -41,7 +41,6 @@ library(here)
 
 ```{r Import the Data}
 here()
-setwd(here("DiseaseProg"))
 getwd()  # check current working directory
 dir()    # list files in the directory                                             ```
 ```
