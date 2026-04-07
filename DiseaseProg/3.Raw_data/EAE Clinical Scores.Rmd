@@ -216,21 +216,15 @@ model <- clmm(Score ~ Genotype + Day + (1|AnimalID), data = long_df_single,
 
 ```
 
-```{r Generalize Mixed Linear Model}
+```{r}
+rm(df, df1, long_df, long_df_single, score_mod1, score_model)
+```
+
+```{r Stat test for AUC}
 library(lme4)
 library(lmerTest)
 
-long_df_single <- long_df_single %>%
-  mutate(Cohort = as.factor(Cohort),
-         AnimalID = as.factor(AnimalID), 
-         Day_scaled = scale(as.numeric(Day)))
-## Since data is zero inflated and non-negative a negative binomial is use as the distribution.
 
-nullmodel = clm(Score ~ 1, data = long_df_single, link = "logit"
-###########
-glmmodel <- glmer.nb(as.integer(as.numeric(Score) * 2) ~ Genotype * as.numeric(Day)  + (1|Cohort),
-                  data = long_df_single)
-summary(glmmodel)
 ```
 
 ```{r Plot Figure 1a - Clinical Scores Endothelial contribution to EAE}
