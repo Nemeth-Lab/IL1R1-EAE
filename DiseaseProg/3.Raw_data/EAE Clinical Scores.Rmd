@@ -13,10 +13,10 @@ renv::restore()
 ```{r Packages Required, echo=FALSE}
 #install.packages("bayesplot")
 #install.packages('sjPlot')
-#install.packages("devtools")
+install.packages("devtools")
 install.packages("openxlsx")
 install.packages("tidyverse")
-#devtools::install_github('dustinfife/flexplot')
+devtools::install_github('dustinfife/flexplot')
 install.packages("lme4")
 install.packages("readxl")
 install.packages("MESS") ##for AUC calc
@@ -30,7 +30,8 @@ library(tidyverse)
 #library(sjPlot)
 #library(bayesplot)
 library(lme4) 
-#require(flexplot)
+require(flexplot)
+library(flexplot)
 require(openxlsx)
 library(readxl)
 library(MESS)
@@ -134,7 +135,7 @@ long_df$Day = as.factor(long_df$Day)
 ```
 
 
-```{r Supplemental Figure 1 - ALL SINGLE CRE GENOTYPES DATA}
+```{r Supplemental Data 1 - ALL SINGLE CRE GENOTYPES DATA}
 # The readouts from the clinical score data are: 
   # 1. Repeated Measures of Clinical score (Repeated Measure Ordinal)
   # 2. Area Under the Curve (Continuous, could be zero inflated)
@@ -151,6 +152,7 @@ long_df_single = droplevels(long_df_single)
   
 #Summarize the data of clinical scores
 summary_df = long_df %>%
+  mutate(Score = as.numeric(Score))
   group_by(Genotype, Day) %>%
   summarize(
     MeanScore = mean(as.numeric(as.character(Score)), na.rm = TRUE), #converts Score to numeric to plot mean
@@ -186,48 +188,24 @@ peakday = long_df_single %>%
   )
 ```
 
-```{r (not appropriate) Ordinal mixed model, eval = FALSE, echo = FALSE, include = FALSE}
+```{r Supplementary Stats ALL SINGLE GENOTYPES}
+library(ez)
 
-#Clinical Scores are considered ordinal repeated measures data therefore, a ordinal mixed model would be most appropriate statistical measure for this data. However, with 11 genotypes, heavy zero inflation, and NaN standard errors, clmm() is not appropriate for this dataset.
-
-
-#install.packages("ordinal")
-
-library(ordinal)
-
-nlevels(long_df_single$Genotype)
-nlevels(long_df_single$Cohort)
-levels(long_df_single$Cohort)
-table(long_df_single$Cohort)
-
-
-score_model = clmm(Score ~ Genotype + as.numeric(Day) + (1|Cohort), data = long_df_single) #ordinal mixed model
-summary(score_model)
-
-nullmodel = clmm(Score ~ 1 + (1|AnimalID), data = long_df_single, )
-                
-score_mod1 = clmm(Score ~ Genotype + Cohort +  (1|AnimalID), data = long_df_single)
-
-anova(nullmodel, score_model)
-
-model <- clmm(Score ~ Genotype + Day + (1|AnimalID), data = long_df_single,
-              control = clmmControl(optimizer = "ucminf"))
+long_df_single$Score = as.numeric(long_df_single$Score)
+ezANOVA(
+  data      = long_df_single,
+  dv        = Score,
+  wid       = AnimalID,
+  within    = .(Day, Genotype),
+  type      = 3
+)
 
 
 ```
 
-```{r}
-rm(df, df1, long_df, long_df_single, score_mod1, score_model)
-```
-
-```{r Stat test for AUC}
-library(lme4)
-library(lmerTest)
 
 
-```
-
-```{r Plot Figure 1a - Clinical Scores Endothelial contribution to EAE}
+```{r Figure 1a - Clinical Scores Endothelial contribution to EAE}
 # (FOR STATS/PEAK SCORE) Filters all endothelial related genotpyes and changes score to numeric. 
 score_endo = long_df_single%>%
   filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")) %>%
@@ -238,10 +216,10 @@ summary_endo = summary_df %>%
   filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco"))
 
 #Plot clinical score by day for summary_endo
-ggplot(summary_endo, aes(x = Day, y = MeanScore, color = Genotype)) +
-  geom_line(size = 1) +
+ggplot(summary_endo, aes(x = Day, y = MeanScore, group = Genotype, color = Genotype)) +
+  geom_line() +
   geom_errorbar(aes(ymin = MeanScore - SEM, ymax = MeanScore + SEM), 
-                width = 0.8, position = position_dodge(width = 0.3)) +
+                width = 0.5, position = position_dodge(width = 0.3)) +
   geom_point(position = position_dodge(width = 0.3)) +
     ylim(0, 4) +
   labs( x = "Day",
@@ -263,10 +241,10 @@ auc_endo <- summary_endo %>%
 # Calculates AUC for each animals then averages
 auc_individual_endo <- long_df_single %>%
   group_by(AnimalID, Genotype) %>%
-  arrange(Day, .by_group = TRUE) %>%
-  summarize(AUC = auc(x = Day, y = Score, type = "linear"), .groups = "drop")
+  arrange(as.numeric(Day), .by_group = TRUE) %>%
+  summarize(AUC = auc(x = as.numeric(Day), y = as.numeric(Score), type = "linear"), .groups = "drop")
 
-auc_data <- data.frame(auc_individual)
+auc_data_endo <- data.frame(auc_individual_endo)
 
 ```
 
@@ -302,10 +280,9 @@ meanonset_endo = onset_endo %>%
     N = n(),
     .groups = "drop"
   )
-
+ 
+print.AsIs(meanonset_endo)
 ```
-
-
 
 ```{r Survival Curve}
 library(survival)
