@@ -201,15 +201,63 @@ peakday = long_df_single %>%
   )
 
 
+# Calculates AUC for each animals (use for plotting)
+auc_individual = long_df_single %>%
+  group_by(AnimalID, Genotype) %>%
+  arrange(as.numeric(Day), .by_group = TRUE) %>%
+  summarize(AUC = auc(x = as.numeric(Day), y = as.numeric(Score), type = "linear"),
+                     .groups = "drop")
+
+
+# Creates means, SD, and SEM for AUC by Genotype
+
+auc_all = auc_individual %>%
+   group_by(Genotype) %>%
+  summarize( 
+    meanAUC = mean(AUC), 
+    sdAUC = sd(AUC), 
+    SEM = sdAUC/sqrt(n()),
+    
+    .groups = "drop")
+                            
 ```
 
 ```{r Supplementary Figures ALL SINGLE GENOTYPES}
+library(ggplot2)
 
 #Figure S1a - ALL Scores
-summary_df
+ggplot(summary_df, aes(x = Day, y = MeanScore, group = Genotype, color = Genotype)) +
+  geom_line() +
+  geom_errorbar(aes(ymin = MeanScore - SEM, ymax = MeanScore + SEM), 
+                width = 0.5, position = position_dodge(width = 0.3)) +
+  geom_point(position = position_dodge(width = 0.3)) +
+    ylim(0, 4) +
+  labs( x = "Day",
+       y = "Clinical Score") +
+    theme_classic() +
+   scale_color_manual(
+    values = genotype_colors,
+    labels = genotype_labels
+  )
 
 #Figure S1b - ALL AUC
 
+ggplot(auc_all, aes(x = Genotype, y = meanAUC)) +
+  geom_bar() +
+  geom_errorbar(aes(ymin = meanAUC - SEM, ymax = meanAUC + SEM), 
+                width = 0.5, position = position_dodge(width = 0.3)) +
+  geom_point(position = position_dodge(width = 0.3)) +
+    ylim(0, 4) +
+  labs( x = "Genotype",
+       y = "Area under the Curve (AUC)") +
+    theme_classic() +
+   scale_color_manual(
+    values = genotype_colors,
+    labels = genotype_labels
+  )
+
+auc_individual
+auc_all
 
 #Figure S1c - ALL Onset Day
 onsetday          #for indicidual values 
@@ -217,7 +265,20 @@ onset_summary     #for grouped values
 
 #Figure S1d - ALL Percent Onset
 
-onsetday          #for indicidual values 
+ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, color = Genotype)) +
+  geom_jitter(width = 0.2, size = 2, alpha = 0.8) +
+  stat_summary(fun = mean, geom = "point", size = 3, shape = 18, color = "black") +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.2, color = "black") +
+  labs(title = "Onset Day",
+       x = "Genotype",
+       y = "Disease Onset Day") +
+  theme_classic()+ 
+  scale_color_manual(
+    values = genotype_colors,
+    labels = genotype_labels
+  )
+
+onsetday          #for individual values 
 onset_summary     #for grouped values
 
 #Figure S1e - ALL Peak Score
@@ -331,6 +392,7 @@ summary(cox_model)
 
 
 ```{r Plot Onset Day}
+
 ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, color = Genotype)) +
   geom_jitter(width = 0.2, size = 2, alpha = 0.8) +
   stat_summary(fun = mean, geom = "point", size = 3, shape = 18, color = "black") +
