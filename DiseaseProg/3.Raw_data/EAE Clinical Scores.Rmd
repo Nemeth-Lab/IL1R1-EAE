@@ -116,6 +116,8 @@ df1$Date   = as.Date(df1$Date, format = "%Y-%m-%d")
 
 
 ```{r Convert to Tidy "long format"}
+
+# Keeping Scores as numeric, pivot data to day by score
 long_df <- df1 %>%
   pivot_longer(
     cols = starts_with("Day"),    
@@ -127,9 +129,9 @@ long_df <- df1 %>%
   )
 
 #Order the clinical scores from least to greatest.
-long_df = long_df %>%
-  mutate(Score = factor(Score, levels = seq(0, 4, by = 0.5), ordered = TRUE)
-    )
+#long_df = long_df %>%
+  #mutate(Score = factor(Score, levels = seq(0, 4, by = 0.5), ordered = TRUE))
+
 long_df$Day = as.factor(long_df$Day) 
 
 ```
@@ -150,14 +152,15 @@ long_df_single = long_df %>%
 
 long_df_single = droplevels(long_df_single)
   
-#Summarize the data of clinical scores
-summary_df = long_df %>%
-  mutate(Score = as.numeric(Score))
+#Summarize the data of clinical scores by Genotype
+summary_df = long_df_single %>%
+  mutate(Score = as.numeric(Score)) %>%
   group_by(Genotype, Day) %>%
   summarize(
     MeanScore = mean(as.numeric(as.character(Score)), na.rm = TRUE), #converts Score to numeric to plot mean
     SEM = sd(as.numeric(as.character(Score)), na.rm = TRUE) / sqrt(n()), #converts Score to numeric to plot SEM
     .groups = "drop")
+
 
 #Onset day in long format
 onsetday = long_df_single %>%
@@ -168,14 +171,24 @@ onsetday = long_df_single %>%
       if (length(first_day) > 0) min(first_day) else 55 #Prints day 55 if onset is not reached. 
     }, 
     .groups = "drop"
-  ) %>%
-   group_by(Genotype) %>% 
-  mutate(
-    Total_n = n(), ##Total number of animals per genotype
-    n_onset = sum(Day_of_Onset < 55)  ) %>% ##All animals per genotype that reach >1 before d55. 
-  ungroup()
+  ) 
 
-#Peak day and score in long format
+# Summary stats of onset day and incidence (%)
+onset_summary <- onsetday %>%
+  group_by(Genotype) %>%
+  summarize(
+    Total_n   = n(),
+    n_onset   = sum(Day_of_Onset < 55),
+    Incidence = n_onset / Total_n * 100,
+    SEM       = (sd(Day_of_Onset < 55) / sqrt(Total_n)) * 100,
+    meanDOO  = mean(Day_of_Onset), #Mean day of onset (DOO)
+    SD_DOO = sd(Day_of_Onset), # SD day of onset (DOO)
+    SEM_DOO = (sd(Day_of_Onset) / sqrt(Total_n)), #SEM of onset (DOO) 
+    .groups   = "drop"
+  )
+
+
+#Peak day and peak score in long format
 peakday = long_df_single %>%
   group_by(AnimalID, Genotype, Cohort) %>%
   summarise(
@@ -186,21 +199,34 @@ peakday = long_df_single %>%
     Peak_score = max(as.numeric(as.character(Score)), na.rm = TRUE),
     .groups = "drop"
   )
+
+
 ```
 
-```{r Supplementary Stats ALL SINGLE GENOTYPES}
-library(ez)
+```{r Supplementary Figures ALL SINGLE GENOTYPES}
 
-long_df_single$Score = as.numeric(long_df_single$Score)
-ezANOVA(
-  data      = long_df_single,
-  dv        = Score,
-  wid       = AnimalID,
-  within    = .(Day, Genotype),
-  type      = 3
-)
+#Figure S1a - ALL Scores
+summary_df
+
+#Figure S1b - ALL AUC
 
 
+#Figure S1c - ALL Onset Day
+onsetday          #for indicidual values 
+onset_summary     #for grouped values
+
+#Figure S1d - ALL Percent Onset
+
+onsetday          #for indicidual values 
+onset_summary     #for grouped values
+
+#Figure S1e - ALL Peak Score
+peakday
+
+#Figure S1f - ALL Peak score Day
+peakday
+#Figure S1g - ALL Proliferation CNS
+#Figure S1h - ALL Proliferation Spleen
 ```
 
 
@@ -231,6 +257,7 @@ ggplot(summary_endo, aes(x = Day, y = MeanScore, group = Genotype, color = Genot
   )
 
 ```
+
 ```{r AUC data for Figure 1b - Endothelial contribution to EAE }
 
 # Creates linear "trapezoid based" AUC analysis for Fig 1.
