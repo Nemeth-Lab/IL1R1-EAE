@@ -1,15 +1,7 @@
 ---
 title: "Nemeth, Liu et al 2026 Data"
-output: html_notebook
+output: html
 ---
-```{r renv, include=FALSE}
-# Initialize renv if not already done (run once) ##RAN ON 03-20-2026
- #renv::init()
-
-# Restore packages to versions recorded in renv.lock
-renv::restore()
-```
-
 ```{r Packages Required, echo=FALSE}
 #install.packages("bayesplot")
 #install.packages('sjPlot')
@@ -55,7 +47,7 @@ df_prolif = read_excel("Proliferation_scores.xlsx") ##Experiments with prolifera
 
 #Remove scores from Day 56 in some experiments
 df = df %>% 
-  select(!"...56")
+  select(!"Day56")
 
 weights = weights %>% 
   select(!"Day56")
@@ -106,7 +98,7 @@ genotype_labels <- c(
 ```{r Order factored variables}
 
 #Reorder genotypes for graphing/stats
-df1$Genotype = factor(df1$Genotype, levels = c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco", "Lysm" ,"CXC", "Vglut", "CamK", "CD", "Slco-CD"))
+df1$Genotype = factor(df1$Genotype, levels = c("WT", "GR", "rr","Tie2flox", "Tie", "Slco", "Lysm" ,"CXC", "Vglut", "CamK", "CD", "Slco-CD"))
 
 #Reclassifies variables as factors for lm and glm/mixed-effects models.
 df1$Cage = as.factor(df1$Cage)
@@ -227,7 +219,7 @@ library(ggplot2)
 ggplot(summary_df, aes(x = as.numeric(Day), y = MeanScore, group = Genotype, color = Genotype)) +
   geom_line(mapping = ) +
   geom_errorbar(aes(ymin = MeanScore - SEM, ymax = MeanScore + SEM), 
-                width = 0.5, position = position_dodge(width = 0.3)) +
+                width = 10, position = position_dodge(width = 0.3), linewidth = 0.5) +
   geom_point(position = position_dodge(width = 0.3)) +
     ylim(0, 4) +
   scale_x_continuous(breaks = seq(0, 60, by = 5)) +
@@ -256,6 +248,7 @@ ggplot(auc_individual, aes(x = Genotype, y = AUC, fill = Genotype)) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
 
+
 #Figure S1c - ALL Onset Day
 #onsetday          #for indicidual values 
 print(onset_summary)     #for grouped values
@@ -267,7 +260,7 @@ ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) +
   scale_y_continuous(limits = c(0, 60), expand = c(0,0.0005)) +
   labs(title = "",
        x = "Genotype",
-       y = "Peak Disease Score") +
+       y = "Day of Disease Onset (>1)") +
   theme_classic() +
   theme(axis.text.x = element_text(face = "bold"),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
@@ -285,7 +278,7 @@ ggplot(peakday, aes(x = Genotype, y = Peak_score, fill = Genotype)) +
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
-  scale_y_continuous(limits = c(0, 5), expand = c(0,0.0005)) +
+  scale_y_continuous(limits = c(0, 5), expand = c(1,0.0005)) +
   labs(title = "",
        x = "Genotype",
        y = "Peak Disease Score") +
@@ -294,9 +287,7 @@ ggplot(peakday, aes(x = Genotype, y = Peak_score, fill = Genotype)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-#Figure S1f - ALL Peak score Day
-peakday
-
+#Figure S1f - ALL Peak score Day (with non developers)
 ggplot(peakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
@@ -310,7 +301,33 @@ ggplot(peakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
+# Fig S1f-1 - ALL Peak score Day (without non developers)
+# Filter out any animals that never develop (i.e. peak score of Day1)
+filtpeakday <- onsetday %>%
+  filter(Day_of_Onset < 55) %>%
+  select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
+  left_join(
+    peakday %>% select(AnimalID, Peak_day, Peak_score),
+    by = "AnimalID"
+  )
+
+ggplot(filtpeakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
+  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
+  scale_y_continuous(limits = c(0, 60), breaks = seq(0, 100, by = 5), expand = c(0,0.005)) +
+  labs(title = "",
+       x = "Genotype",
+       y = "Day of Peak Score") +
+  theme_classic() +
+  theme(axis.text.x = element_text(face = "bold"),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
+  scale_color_manual(values = genotype_colors, labels = genotype_labels)
+
+
 #Figure S1g - ALL Proliferation CNS
+
+
 #Figure S1h - ALL Proliferation Spleen
 ```
 
