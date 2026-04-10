@@ -192,13 +192,11 @@ onset_summary <- onsetday %>%
 peakday = long_df_single %>%
   group_by(AnimalID, Genotype, Cohort) %>%
   summarise(
-    Peak_day = {
-      first_day <- as.numeric(Day)[Score >= 1]
-      if (length(first_day) > 0) min(first_day) else 55
-    },
+    Peak_day = Day[which.max(as.numeric(as.character(Score)))]   ,
     Peak_score = max(as.numeric(as.character(Score)), na.rm = TRUE),
     .groups = "drop"
-  )
+  ) %>%
+  mutate(Peak_day = as.numeric(Peak_day))
 
 
 # Calculates AUC for each animals (use for plotting)
@@ -226,66 +224,92 @@ auc_all = auc_individual %>%
 library(ggplot2)
 
 #Figure S1a - ALL Scores
-ggplot(summary_df, aes(x = Day, y = MeanScore, group = Genotype, color = Genotype)) +
-  geom_line() +
+ggplot(summary_df, aes(x = as.numeric(Day), y = MeanScore, group = Genotype, color = Genotype)) +
+  geom_line(mapping = ) +
   geom_errorbar(aes(ymin = MeanScore - SEM, ymax = MeanScore + SEM), 
                 width = 0.5, position = position_dodge(width = 0.3)) +
   geom_point(position = position_dodge(width = 0.3)) +
     ylim(0, 4) +
+  scale_x_continuous(breaks = seq(0, 60, by = 5)) +
+  coord_cartesian(xlim = c(0,60), expand = c(0,0))+
   labs( x = "Day",
        y = "Clinical Score") +
     theme_classic() +
-   scale_color_manual(
-    values = genotype_colors,
-    labels = genotype_labels
-  )
+  theme(axis.text.x = element_text(face = "bold"),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
+  scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
 #Figure S1b - ALL AUC
 
-ggplot(auc_all, aes(x = Genotype, y = meanAUC)) +
-  geom_bar() +
-  geom_errorbar(aes(ymin = meanAUC - SEM, ymax = meanAUC + SEM), 
-                width = 0.5, position = position_dodge(width = 0.3)) +
-  geom_point(position = position_dodge(width = 0.3)) +
-    ylim(0, 4) +
-  labs( x = "Genotype",
-       y = "Area under the Curve (AUC)") +
-    theme_classic() +
-   scale_color_manual(
-    values = genotype_colors,
-    labels = genotype_labels
-  )
 
-auc_individual
-auc_all
+ggplot(auc_individual, aes(x = Genotype, y = AUC, fill = Genotype)) + 
+  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
+  coord_cartesian(ylim = c(0, 200), expand = c(0,1)) +
+  labs(title = "",
+       x = "Genotype",
+       y = "AUC") +
+  theme_classic() +
+  theme(axis.text.x = element_text(face = "bold"),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
+  scale_color_manual(values = genotype_colors, labels = genotype_labels)
+
 
 #Figure S1c - ALL Onset Day
-onsetday          #for indicidual values 
-onset_summary     #for grouped values
+#onsetday          #for indicidual values 
+print(onset_summary)     #for grouped values
+
+ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) + 
+  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
+  scale_y_continuous(limits = c(0, 60), expand = c(0,0.0005)) +
+  labs(title = "",
+       x = "Genotype",
+       y = "Peak Disease Score") +
+  theme_classic() +
+  theme(axis.text.x = element_text(face = "bold"),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
+  scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
 #Figure S1d - ALL Percent Onset
 
-ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, color = Genotype)) +
-  geom_jitter(width = 0.2, size = 2, alpha = 0.8) +
-  stat_summary(fun = mean, geom = "point", size = 3, shape = 18, color = "black") +
-  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.2, color = "black") +
-  labs(title = "Onset Day",
-       x = "Genotype",
-       y = "Disease Onset Day") +
-  theme_classic()+ 
-  scale_color_manual(
-    values = genotype_colors,
-    labels = genotype_labels
-  )
 
-onsetday          #for individual values 
-onset_summary     #for grouped values
+#onsetday          #for individual values 
+#onset_summary     #for grouped values
 
 #Figure S1e - ALL Peak Score
-peakday
+
+ggplot(peakday, aes(x = Genotype, y = Peak_score, fill = Genotype)) + 
+  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
+  scale_y_continuous(limits = c(0, 5), expand = c(0,0.0005)) +
+  labs(title = "",
+       x = "Genotype",
+       y = "Peak Disease Score") +
+  theme_classic() +
+  theme(axis.text.x = element_text(face = "bold"),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
+  scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
 #Figure S1f - ALL Peak score Day
 peakday
+
+ggplot(peakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
+  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
+  scale_y_continuous(limits = c(0, 60), breaks = seq(0, 100, by = 5), expand = c(0,0.0005)) +
+  labs(title = "",
+       x = "Genotype",
+       y = "Day of Peak Score") +
+  theme_classic() +
+  theme(axis.text.x = element_text(face = "bold"),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
+  scale_color_manual(values = genotype_colors, labels = genotype_labels)
+
 #Figure S1g - ALL Proliferation CNS
 #Figure S1h - ALL Proliferation Spleen
 ```
