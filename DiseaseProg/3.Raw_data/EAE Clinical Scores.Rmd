@@ -381,7 +381,7 @@ s1d = onset_summary %>%
   geom_text(
     aes(label = paste0(round(Percentage, 1), "%")),
     position = position_stack(vjust = 0.75),
-    size = 2, fontface = "bold", color = "white"
+    size = 2.75, fontface = "bold", color = "white"
   ) +
   scale_fill_manual(
     values = c("Pct_no_onset" = "grey", "Pct_onset" = "red"),
@@ -1108,7 +1108,6 @@ ggsave(
   dpi    = 300,
   units  = "in"
 )
-
 ```
 
 
@@ -1120,28 +1119,28 @@ ggsave(
 library(cowplot)
 
 
-S2_grid <- plot_grid(
+Fig1_grid <- plot_grid(
   #s1a
-  FigS2a + theme(
+  Fig1a + theme(
     legend.position = "inside", 
     legend.position.inside = c(0.50, 0.90),
-    legend.text = element_text(size = 30),   # legend group labels
-    legend.title = element_text(size = 30),
-    legend.key.size = unit(1.0, "cm"),
+    legend.text = element_text(size = 12),   # legend group labels
+    legend.title = element_text(size = 12),
+    legend.key.size = unit(0.8, "cm"),
     axis.text.y = element_text(size = 12), 
     axis.title.y = element_text(size = 14)) + guides(color = guide_legend(ncol = 3)),
 #S1b
-  s2b + theme(legend.position = "inside", 
+  Fig1b + theme(legend.position = "inside", 
               legend.position.inside = c(0.60, 0.90),
-              legend.text = element_text(size = 30),   # legend group labels
-    legend.title = element_text(size = 30),
-    legend.key.size = unit(1.0, "cm"), 
+              legend.text = element_text(size = 12),   # legend group labels
+    legend.title = element_text(size = 12),
+    legend.key.size = unit(0.8, "cm"), 
               axis.text.y = element_text(size = 12), 
               axis.title.y = element_text(size = 14)) + guides(fill = guide_legend(ncol = 4)) , 
-  s2c + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
-  s2d + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)), 
-  s2e + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
-  s2f + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)), 
+  Fig1c + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
+  Fig1d + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)), 
+  Fig1e + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
+  Fig1f + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)), 
   #s1f1 + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
   ncol = 3,
   nrow = 2,
@@ -1154,9 +1153,9 @@ align = "hv",
 )
 
 
-ggsave(here( "figures", "Supplement",
-  "figureS2.png"),
-  plot   = S2_grid,
+ggsave(here( "figures", "Main",
+  "figure1.png"),
+  plot   = Fig1_grid,
   width  = 18.5,      # adjust to taste
   height = 13.5,
   dpi    = 300,
