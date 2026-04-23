@@ -149,7 +149,7 @@ long_df$Day = as.factor(long_df$Day)
 
 ```
 
-# FigS1- ALL Genotypes
+# DATA - ALL Genotypes
 
  The readouts are: 
   1. Repeated Measures of Clinical score 
@@ -159,7 +159,7 @@ long_df$Day = as.factor(long_df$Day)
   5. Peak Disease Score 
   6. Peak Onset Day (w/ non-developers)
   7. Peak Onset Day (w/o non-developers)
- 
+
 ```{r Supplemental Data 1 - ALL SINGLE CRE GENOTYPES DATA}
 # The readouts from the clinical score data are: 
   # 1. Repeated Measures of Clinical score (Repeated Measure Ordinal)
@@ -193,8 +193,11 @@ onsetday = long_df_single %>%
       first_day <- as.numeric(Day)[Score >= 1]    ##Records day in which a Score is >1. 
       if (length(first_day) > 0) min(first_day) else 55 #Prints day 55 if onset is not reached. 
     }, 
-    .groups = "drop"
-  ) 
+        .groups = "drop"
+  ) %>%
+  mutate(
+    ifOnset = Day_of_Onset < 55
+  )
 
 # Summary stats of onset day and incidence (%)
 onset_summary <- onsetday %>%
@@ -224,10 +227,10 @@ peakday = long_df_single %>%
 
 # Calculates AUC for each animals (use for plotting)
 auc_individual = long_df_single %>%
-  group_by(AnimalID, Genotype) %>%
+  group_by(AnimalID, Genotype, Cohort) %>%
   arrange(as.numeric(Day), .by_group = TRUE) %>%
   summarize(AUC = auc(x = as.numeric(Day), y = as.numeric(Score), type = "linear"),
-                     .groups = "drop")
+                               .groups = "drop")
 
 
 # Creates means, SD, and SEM for AUC by Genotype
@@ -238,10 +241,12 @@ auc_all = auc_individual %>%
     meanAUC = mean(AUC), 
     sdAUC = sd(AUC), 
     SEM = sdAUC/sqrt(n()),
+    n = n(),
     
     .groups = "drop")
                             
 ```
+
 ## Sigure S1a - ALL SCORES
 ```{r Supplementary Figures ALL SINGLE GENOTYPES}
 library(ggplot2)
@@ -273,7 +278,13 @@ ggsave(
 )
 
 ```
+
+#### S1a - Stats
+```{r S1a Stats}
+
  
+```
+
 ## Figure S1b - ALL AUC
 
 ```{r S1b - AUC}
@@ -301,7 +312,58 @@ ggsave(
 )
 
 ```
+#### S1b - AUC Stats
+```{r S1b AUC Stats}
 
+# Test whether null model is better than full model 
+aucnullmod = lmer(AUC ~ 1 + (1 | Cohort), auc_individual, REML = FALSE) # Null model 
+
+aucmod = lmer(AUC ~ Genotype + Cohort + (1 | Cohort), auc_individual, REML = FALSE) # Model considering Cohort as fixed effect
+
+
+anova(aucnullmod, aucmod)  
+
+
+#Test whether Cohort is better suited as a fixed or random effect
+
+aucmodrandom = lmer(AUC ~ Genotype + (1 | Cohort), auc_individual, REML = FALSE) #Model considering Cohort as random effect
+
+anova(aucnullmod, aucmod, aucmodrandom)
+
+###Note: Model as random effect is better
+
+library(emmeans)
+
+# Works with both lm and lmer
+#emmeans(aucmod,   pairwise ~ Genotype)
+
+AUCstats = emmeans(aucmodrandom, pairwise ~ Genotype,adjust = "tukey")
+
+emmeans(aucmodrandom, pairwise ~ Genotype,adjust = "tukey")
+
+print(AUCstats)
+
+
+## Run Kruskal Wallis as confirmatory step: 
+
+library(lmerTest)
+
+auckrusk = kruskal.test(AUC ~ Genotype, data = auc_individual) ##Kruskal Wallis test for non-normal data
+library(dunn.test)
+
+#  Post-hoc Dunn's test with Benjamini-Hochberg correction
+dunn_result <- dunn.test(
+  x    = auc_individual$AUC,
+  g    = auc_individual$Genotype,
+  method = "bh",      # Benjamini-Hochberg; use "bonferroni" if you prefer
+  alph = 0.05,
+  list = TRUE
+)
+
+dunn_result = dunn_result %>% 
+  as.data.frame()
+
+```
 ## Figure S1c - ALL Onset Day
 
 ```{r S1c - Onset Day}
@@ -328,6 +390,37 @@ ggsave(
   dpi    = 300,
   units  = "in"
 )
+```
+#### S1c - Stats
+```{r S1c Stats}
+
+# Test whether null model is better than full model 
+onsetnullmod = lmer(Day_of_Onset ~ 1 + (1 | Cohort), onsetday) # Null model 
+
+onsetmod = lm(Day_of_Onset ~ Genotype + Cohort, onsetday) # Model considering Cohort as fixed effect
+
+
+anova(onsetnullmod, onsetmod)   ### onsetmod is better than null. 
+
+
+#Test whether Cohort is better suited as a fixed or random effect
+
+onsetmodrandom = lmer(Day_of_Onset~ Genotype + (1 | Cohort), onsetday) #Model considering Cohort as random effect
+
+anova(onsetnullmod, onsetmod, onsetmodrandom)
+
+###Note: Model as random effect is better
+
+
+library(emmeans)
+
+# Works with both lm and lmer
+#emmeans(aucmod,   pairwise ~ Genotype)
+
+onsetstats = emmeans(onsetmodrandom, pairwise ~ Genotype,adjust = "tukey")
+
+print(onsetstats)
+
 ```
 
 ## Figure S1d - ALL Percent Onset
@@ -398,6 +491,24 @@ ggsave(
 )
 ```
 
+#### S1d - Stats
+```{r S1d Stats}
+
+#Firfth's - since there is separation with rr being 0/20
+
+library(logistf)
+
+model_full <- logistf(ifOnset ~ Genotype + Cohort, data = onsetday)
+model_null <- logistf(ifOnset ~ Cohort, data = onsetday)
+
+# Likelihood ratio test
+anova(model_null, model_full)
+
+incidencestats = emmeans(model_full, pairwise ~ Genotype, adjust = "tukey", type = "response")
+
+print(incidencestats)
+```
+
 ## Figure S1e - ALL Peak Score
 
 ```{r S1e - Peak Scores}
@@ -422,6 +533,43 @@ ggsave(
   dpi    = 300,
   units  = "in"
 )
+```
+
+#### S1e - Stats
+```{r S1e Stats}
+# Test whether null model is better than full model 
+peaknullmod = lmer(Peak_score ~ 1 + (1 | Cohort), peakday) # Null model 
+
+peakmod = lm(Peak_score  ~ Genotype + Cohort, peakday) # Model considering Cohort as fixed effect
+
+
+anova(peaknullmod, peakmod)  ## peakmod model is better
+
+
+#Test whether Cohort is better suited as a fixed or random effect
+
+peakmodrandom = lmer(Peak_score ~ Genotype + (1 | Cohort), peakday) #Model considering Cohort as random effect
+
+anova(peaknullmod, peakmod, peakmodrandom)
+
+###Note: Model as random effect is better
+
+summary(peakmodrandom)
+
+library(emmeans)
+
+# Works with both lm and lmer
+#emmeans(aucmod,   pairwise ~ Genotype)
+
+peakscorestats = emmeans(peakmodrandom, pairwise ~ Genotype,adjust = "tukey")
+
+print(peakscorestats)
+
+
+
+
+
+
 ```
 
 ## Figure S1f - ALL Peak score Day (with non developers)
@@ -449,6 +597,47 @@ ggsave(
   units  = "in"
 )
 ```
+
+#### S1f - Stats
+```{r S1f - Day of peak score Stats}
+
+# Test whether null model is better than full model 
+daynullmod = lmer(Peak_day ~ 1 + (1 | Cohort), peakday) # Null model 
+
+peakdaymod = lm(Peak_day  ~ Genotype + Cohort, peakday) # Model considering Cohort as fixed effect
+
+
+anova(daynullmod, peakdaymod)  ## null model is better
+
+
+#Test whether Cohort is better suited as a fixed or random effect
+
+daymodrandom = lmer(Peak_day ~ Genotype + (1 | Cohort), peakday) #Model considering Cohort as random effect
+
+anova(daynullmod, peakdaymod, daymodrandom)
+
+###Note: Model as random effect is better
+
+summary(daymodrandom)
+
+library(emmeans)
+
+# Works with both lm and lmer
+#emmeans(aucmod,   pairwise ~ Genotype)
+
+daystats = emmeans(daymodrandom, pairwise ~ Genotype,adjust = "tukey")
+
+print(daystats)
+
+
+
+
+
+
+
+
+```
+
 ## Fig S1f-1 - ALL Peak score Day (without non developers)
 
 ```{r S1-f1 - Peak score Day (without non developers)}
@@ -484,6 +673,41 @@ ggsave(
 )
 ```
 
+#### S1f1 - Stats
+```{r S1f1 Stats}
+
+# Test whether null model is better than full model 
+daynullmod1 = lmer(Peak_day ~ 1 + (1 | Cohort), filtpeakday) # Null model 
+
+peakdaymod1 = lm(Peak_day  ~ Genotype + Cohort, filtpeakday) # Model considering Cohort as fixed effect
+
+
+anova(daynullmod1, peakdaymod1)  ## null model is better
+
+
+#Test whether Cohort is better suited as a fixed or random effect
+
+daymodrandom1 = lmer(Peak_day ~ Genotype + (1 | Cohort), filtpeakday) #Model considering Cohort as random effect
+
+anova(daynullmod1, peakdaymod1, daymodrandom1)
+
+###Note: Model as random effect is better
+
+summary(daymodrandom1)
+
+library(emmeans)
+
+# Works with both lm and lmer
+#emmeans(aucmod,   pairwise ~ Genotype)
+
+daystats1 = emmeans(daymodrandom1, pairwise ~ Genotype,adjust = "Tukey")
+
+print(daystats1)
+
+
+
+```
+Conclusions: No significant differences in day of peak score between genotypes.
 
 ## FigS1 Cowplot
 ```{r Cowplot of Supp Fig 1}
