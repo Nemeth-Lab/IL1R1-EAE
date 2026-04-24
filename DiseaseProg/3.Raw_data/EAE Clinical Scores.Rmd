@@ -46,6 +46,7 @@ library(caTools)
 library("emmeans")
 library(here)
 library(dunn.test)
+library(logistf)
 ```
 
 ```{r Import the Data}
@@ -254,7 +255,14 @@ auc_all = auc_individual %>%
                             
 ```
 
-## Sigure S1a - ALL SCORES
+### Figure S1a - ALL SCORES
+
+### S1a - Stats
+
+```{r S1a Stats}
+```
+
+## Figure S1a
 ```{r Supplementary Figures ALL SINGLE GENOTYPES}
 library(ggplot2)
 
@@ -274,32 +282,13 @@ s1a = ggplot(summary_df, aes(x = as.numeric(Day), y = MeanScore, group = Genotyp
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
+s1a
 ```
 
-#### S1a - Stats
-```{r S1a Stats}
 
- 
-```
 
 ## Figure S1b - ALL AUC
 
-```{r S1b - AUC}
-s1b = ggplot(auc_individual, aes(x = Genotype, y = AUC, fill = Genotype)) + 
-  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
-  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
-  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
-  coord_cartesian(ylim = c(0, 200), expand = c(0,1)) +
-  labs(title = "",
-       x = "Genotype",
-       y = "AUC") +
-  theme_classic() +
-  theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
-  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
-  scale_color_manual(values = genotype_colors, labels = genotype_labels)
-
-
-```
 #### S1b - AUC Stats
 ```{r S1b AUC Stats}
 
@@ -327,33 +316,31 @@ library(emmeans)
 
 AUCstats = emmeans(aucmodrandom, pairwise ~ Genotype,adjust = "tukey")
 
-emmeans(aucmodrandom, pairwise ~ Genotype,adjust = "tukey")
-
 print(AUCstats)
 
 
-## Run Kruskal Wallis as confirmatory step: 
-
-library(lmerTest)
-
-auckrusk = kruskal.test(AUC ~ Genotype, data = auc_individual) ##Kruskal Wallis test for non-normal data
-library(dunn.test)
-
-
-#  Post-hoc Dunn's test with Benjamini-Hochberg correction
-dunn_result <- dunn.test(
-  x    = auc_individual$AUC,
-  g    = auc_individual$Genotype,
-  method = "bh",      # Benjamini-Hochberg; use "bonferroni" if you prefer
-  alph = 0.05,
-  list = TRUE
-)
-
-dunn_result = dunn_result %>% 
-  as.data.frame()
-
 ```
-## Figure S1c - ALL Onset Day
+
+#### Figure S1b
+
+```{r S1b - AUC}
+s1b = ggplot(auc_individual, aes(x = Genotype, y = AUC, fill = Genotype)) + 
+  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
+  coord_cartesian(ylim = c(-0.5, 200), expand = c(0,1)) +
+  labs(title = "",
+       x = "Genotype",
+       y = "AUC") +
+  theme_classic() +
+  theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
+  scale_color_manual(values = genotype_colors, labels = genotype_labels)
+
+s1b
+```
+
+### Figure S1c - ALL Onset Day
 
 ```{r S1c - Onset Day}
 print(onset_summary)     #for grouped values
@@ -372,6 +359,7 @@ s1c = ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
 ```
+
 #### S1c - Stats
 ```{r S1c Stats }
 
@@ -435,11 +423,11 @@ s1d = onset_summary %>%
   mutate(Status = factor(Status, levels = c("Pct_no_onset", "Pct_onset"))) %>%
   ggplot(aes(x = Genotype, y = Percentage, fill = Status)) +
   geom_bar(stat = "identity") +
-  #geom_text(
-    #aes(label = paste0(round(Percentage, 1), "%")),
-    #position = position_stack(vjust = 0.80),
-    #size = 2, fontface = "bold", color = "white"
-  #) +
+  geom_text(
+    aes(label = paste0(round(Percentage, 1), "%")),
+    position = position_stack(vjust = 0.75),
+    size = 2, fontface = "bold", color = "white"
+  ) +
   scale_fill_manual(
     values = c("Pct_no_onset" = "grey", "Pct_onset" = "red"),
     labels = c("Did not develop EAE", "Developed EAE")
@@ -458,7 +446,7 @@ s1d = onset_summary %>%
   theme(axis.text.x = element_text(face = "bold",, angle = 45, hjust = 1),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels) + 
   scale_x_discrete(labels = genotype_labels)
-
+s1d
 #onsetday          #for individual values 
 #onset_summary     #for grouped values
 
@@ -1933,9 +1921,32 @@ Fig4a = DC_sum_df %>%
   theme(axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
+
+Fig4a
 ```
 
 ## Fig4b - AUC
+
+```{r Fig 4b Stats}
+
+## Run Kruskal Wallis as confirmatory step: 
+auckrusk = kruskal.test(AUC ~ Genotype, data = DC_auc_individual) ##Kruskal Wallis test for non-normal data
+
+library(dunn.test)
+
+
+#  Post-hoc Dunn's test with Benjamini-Hochberg correction
+dunn_result <- dunn.test(
+  x    = DC_auc_individual$AUC,
+  g    = DC_auc_individual$Genotype,
+  method = "bh",      # Benjamini-Hochberg; use "bonferroni" if you prefer
+  alph = 0.05,
+  list = TRUE
+)
+
+dunn_result = dunn_result %>% 
+  as.data.frame()
+```
 
 ```{r Fig4b - AUC Double-Cre}
 
@@ -2012,8 +2023,12 @@ Fig4d = DConset_summary %>%
     fill = NULL
   ) +
   theme_classic() +
-  theme(axis.text.x = element_text(face = "bold"),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
-  scale_color_manual(values = genotype_colors, labels = genotype_labels)
+  theme(axis.text.x = element_text(face = "bold",, angle = 30, hjust = 1),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  scale_color_manual(values = genotype_colors, labels = genotype_labels) + 
+  scale_x_discrete(labels = genotype_labels)
+
+Fig4d
+
 ```
 
 ## Fig 4e - Peak Disease Score
