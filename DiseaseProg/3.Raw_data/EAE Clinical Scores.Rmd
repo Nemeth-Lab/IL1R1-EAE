@@ -23,6 +23,9 @@ output: html_notebook
 #install.packages("MESS") ##for AUC calc
 #install.packages("caTools") ## for AUC calc 
 #install.packages("emmeans")
+#install.packages("dunn.test")
+
+install.packages("logistf")
 ```
 
 # Load Libraries
@@ -42,6 +45,7 @@ library(MESS)
 library(caTools)
 library("emmeans")
 library(here)
+library(dunn.test)
 ```
 
 ```{r Import the Data}
@@ -117,7 +121,7 @@ genotype_labels <- c(
 
 # Data tidying
 
-```{r Order factored variables}
+```{r ReOrder factored variables}
 
 #Reorder genotypes for graphing/stats
 df1$Genotype = factor(df1$Genotype, levels = c("WT", "GR", "rr","Tie2flox", "Tie", "Slco", "Lysm" ,"CXC", "Vglut", "CamK", "CD", "Slco-CD"))
@@ -128,7 +132,7 @@ df1$Cohort = as.factor(df1$Cohort)
 df1$Date   = as.Date(df1$Date, format = "%Y-%m-%d")
 ```
 
-```{r Convert to Tidy "long format"}
+```{r Convert to  "long format"}
 
 # Keeping Scores as numeric, pivot data to day by score
 long_df <- df1 %>%
@@ -160,7 +164,7 @@ long_df$Day = as.factor(long_df$Day)
   6. Peak Onset Day (w/ non-developers)
   7. Peak Onset Day (w/o non-developers)
 
-```{r Supplemental Data 1 - ALL SINGLE CRE GENOTYPES DATA}
+```{r Supplemental Data 1 - ALL GENOTYPES DATA}
 # The readouts from the clinical score data are: 
   # 1. Repeated Measures of Clinical score (Repeated Measure Ordinal)
   # 2. Area Under the Curve (Continuous, could be zero inflated)
@@ -171,7 +175,10 @@ long_df$Day = as.factor(long_df$Day)
 
 #Remove First cohort that was only 42d long from this data set:  
 long_df_single = long_df %>%
-  filter(!Cohort %in% c("1"), !Day %in% c("0"))
+  filter(!Cohort %in% c("1", "17"), !Day %in% c("0"))
+
+DC_df = long_df %>%
+  filter(Cohort %in% c("17"))
 
 long_df_single = droplevels(long_df_single)
   
@@ -267,16 +274,6 @@ s1a = ggplot(summary_df, aes(x = as.numeric(Day), y = MeanScore, group = Genotyp
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-
-ggsave(
-  here("figures", "figureS1a.png"),
-  plot   = s1a,
-  width  = 8,      # adjust to taste
-  height = 6,
-  dpi    = 300,
-  units  = "in"
-)
-
 ```
 
 #### S1a - Stats
@@ -301,15 +298,6 @@ s1b = ggplot(auc_individual, aes(x = Genotype, y = AUC, fill = Genotype)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-
-ggsave(
-  here("figures", "figureS1b.png"),
-  plot   = s1b,
-  width  = 8,      # adjust to taste
-  height = 6,
-  dpi    = 300,
-  units  = "in"
-)
 
 ```
 #### S1b - AUC Stats
@@ -351,6 +339,7 @@ library(lmerTest)
 auckrusk = kruskal.test(AUC ~ Genotype, data = auc_individual) ##Kruskal Wallis test for non-normal data
 library(dunn.test)
 
+
 #  Post-hoc Dunn's test with Benjamini-Hochberg correction
 dunn_result <- dunn.test(
   x    = auc_individual$AUC,
@@ -382,17 +371,9 @@ s1c = ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-ggsave(
-  here("figures", "figureS1c.png"),
-  plot   = s1c,
-  width  = 8,      # adjust to taste
-  height = 6,
-  dpi    = 300,
-  units  = "in"
-)
 ```
 #### S1c - Stats
-```{r S1c Stats}
+```{r S1c Stats }
 
 # Test whether null model is better than full model 
 onsetnullmod = lmer(Day_of_Onset ~ 1 + (1 | Cohort), onsetday) # Null model 
@@ -481,20 +462,14 @@ s1d = onset_summary %>%
 #onsetday          #for individual values 
 #onset_summary     #for grouped values
 
-ggsave(
-  here("figures", "figureS1d.png"),
-  plot   = s1d,
-  width  = 8,      # adjust to taste
-  height = 6,
-  dpi    = 300,
-  units  = "in"
-)
 ```
 
 #### S1d - Stats
-```{r S1d Stats}
+```{r S1d Stats Firths Method}
 
-#Firfth's - since there is separation with rr being 0/20
+#Firth's Penalized logistic regression - since there is separation with rr and other genotypes being 0%.
+
+# When one genotype has 0% or 100% onset, regular logistic regression can't estimate coefficients (they go to ±infinity). Firth's penalized likelihood fixes this.
 
 library(logistf)
 
@@ -506,7 +481,8 @@ anova(model_null, model_full)
 
 incidencestats = emmeans(model_full, pairwise ~ Genotype, adjust = "tukey", type = "response")
 
-print(incidencestats)
+
+
 ```
 
 ## Figure S1e - ALL Peak Score
@@ -525,14 +501,6 @@ s1e = ggplot(peakday, aes(x = Genotype, y = Peak_score, fill = Genotype)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-ggsave(
-  here("figures", "figureS1e.png"),
-  plot   = s1e,
-  width  = 8,      # adjust to taste
-  height = 6,
-  dpi    = 300,
-  units  = "in"
-)
 ```
 
 #### S1e - Stats
@@ -588,14 +556,6 @@ s1f = ggplot(peakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-ggsave(
-  here("figures", "figureS1f.png"),
-  plot   = s1f,
-  width  = 8,      # adjust to taste
-  height = 6,
-  dpi    = 300,
-  units  = "in"
-)
 ```
 
 #### S1f - Stats
@@ -663,14 +623,7 @@ s1f1 = ggplot(filtpeakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-ggsave(
-  here("figures", "figureS1f1.png"),
-  plot   = s1f1,
-  width  = 8,      # adjust to taste
-  height = 6,
-  dpi    = 300,
-  units  = "in"
-)
+
 ```
 
 #### S1f1 - Stats
@@ -1181,7 +1134,6 @@ Fig1c = onsetday %>%
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-Fig1c
 ```
 
 
@@ -1228,7 +1180,6 @@ Fig1d = onset_summary %>%
   scale_color_manual(values = genotype_colors, labels = genotype_labels) + 
   scale_x_discrete(labels = genotype_labels)
 
-Fig1d
 ```
 
 ## Figure 1e - Peak Score Endothelial 
@@ -1249,7 +1200,7 @@ Fig1e = peakday %>%
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-Fig1e
+
 ```
 
 ## Figure 1F - ALL Peak score Day (with non developers)
@@ -1381,7 +1332,7 @@ Fig2a = summary_df %>%
   geom_point(position = position_dodge(width = 0.3)) +
   ylim(0, 4) +
   scale_x_continuous(breaks = seq(0, 56, by = 5)) +
-  coord_cartesian(xlim = c(0,56), expand = c(0,0))+
+  coord_cartesian(xlim = c(-0.50,56), expand = c(0,0))+
   labs( x = "Day",
         y = "Clinical Score") +
   theme_classic() +
@@ -1403,7 +1354,7 @@ Fig2b = auc_individual %>%
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
-  coord_cartesian(ylim = c(0, 200), expand = c(0,1)) +
+  coord_cartesian(ylim = c(-0.5, 200), expand = c(0,1)) +
   labs(title = "",
        x = "Genotype",
        y = "AUC") +
@@ -1578,7 +1529,7 @@ Fig2_grid <- plot_grid(
     axis.title.y = element_text(size = 14)) + guides(color = guide_legend(ncol = 3)),
   #S1b
   Fig2b + theme(legend.position = "inside", 
-                legend.position.inside = c(0.60, 0.90),
+                legend.position.inside = c(0.55, 0.90),
                 legend.text = element_text(size = 12),   # legend group labels
                 legend.title = element_text(size = 12),
                 legend.key.size = unit(0.8, "cm"), 
@@ -1677,9 +1628,9 @@ Fig3a = summary_prolifscores %>%
   geom_errorbar(aes(ymin = MeanScore - SEM, ymax = MeanScore + SEM), 
                 width = 4, position = position_dodge(width = 0.3), linewidth = 0.5) +
   geom_point(position = position_dodge(width = 0.3)) +
-  ylim(0, 4) +
+  ylim(-0.05, 4) +
   scale_x_continuous(breaks = seq(0, 20, by = 2)) +
-  coord_cartesian(xlim = c(0,20), expand = c(0,1))+
+  coord_cartesian(xlim = c(-0.5,20), expand = c(0,1))+
   labs( x = "Day",
         y = "Clinical Score") +
   theme_classic() +
@@ -1886,12 +1837,88 @@ ggsave(here( "figures", "Main",
 
 ## Figure 4a - Double Cre Scores
 
+## Recalculate data for Double Cre cohort
+
+```{r Cohort 17 scores}
+
+
+#Summarize the data of clinical scores by Genotype
+DC_sum_df = DC_df %>%
+  mutate(Score = as.numeric(Score)) %>%
+  group_by(Genotype, Day) %>%
+  summarize(
+    MeanScore = mean(as.numeric(as.character(Score)), na.rm = TRUE), #converts Score to numeric to plot mean
+    SEM = sd(as.numeric(as.character(Score)), na.rm = TRUE) / sqrt(n()), #converts Score to numeric to plot SEM
+    .groups = "drop")
+
+
+#Onset day in long format
+DConsetday = DC_df %>%
+  group_by(AnimalID, Genotype, Cohort) %>%
+  summarise(
+    Day_of_Onset = {
+      first_day <- as.numeric(Day)[Score >= 1]    ##Records day in which a Score is >1. 
+      if (length(first_day) > 0) min(first_day) else 55 #Prints day 55 if onset is not reached. 
+    }, 
+        .groups = "drop"
+  ) %>%
+  mutate(
+    ifOnset = Day_of_Onset < 55
+  )
+
+# Summary stats of onset day and incidence (%)
+DConset_summary <- DConsetday %>%
+  group_by(Genotype) %>%
+  summarize(
+    Total_n   = n(),
+    n_onset   = sum(Day_of_Onset < 55),
+    Incidence = n_onset / Total_n * 100,
+    SEM       = (sd(Day_of_Onset < 55) / sqrt(Total_n)) * 100,
+    meanDOO  = mean(Day_of_Onset), #Mean day of onset (DOO)
+    SD_DOO = sd(Day_of_Onset), # SD day of onset (DOO)
+    SEM_DOO = (sd(Day_of_Onset) / sqrt(Total_n)), #SEM of onset (DOO) 
+    .groups   = "drop"
+  )
+
+
+#Peak day and peak score in long format
+DCpeakday = DC_df %>%
+  group_by(AnimalID, Genotype, Cohort) %>%
+  summarise(
+    Peak_day = Day[which.max(as.numeric(as.character(Score)))]   ,
+    Peak_score = max(as.numeric(as.character(Score)), na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(Peak_day = as.numeric(Peak_day))
+
+
+# Calculates AUC for each animals (use for plotting)
+DC_auc_individual = DC_df %>%
+  group_by(AnimalID, Genotype, Cohort) %>%
+  arrange(as.numeric(Day), .by_group = TRUE) %>%
+  summarize(AUC = auc(x = as.numeric(Day), y = as.numeric(Score), type = "linear"),
+                               .groups = "drop")
+
+
+# Creates means, SD, and SEM for AUC by Genotype
+
+DC_auc_all = DC_auc_individual %>%
+   group_by(Genotype) %>%
+  summarize( 
+    meanAUC = mean(AUC), 
+    sdAUC = sd(AUC), 
+    SEM = sdAUC/sqrt(n()),
+    n = n(),
+    
+    .groups = "drop")
+
+```
 
 ```{r}
 
-#Figure S1a - ALL Scores
-Fig4a = summary_df %>%
-  filter(Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
+#Figure 4a - Cohort 17 Scores
+Fig4a = DC_sum_df %>%
+  filter(Genotype %in% c("WT", "Slco", "Slco-CD")) %>%
   ggplot(aes(x = as.numeric(Day), y = MeanScore, group = Genotype, color = Genotype)) +
   geom_line(mapping = ) +
   geom_errorbar(aes(ymin = MeanScore - SEM, ymax = MeanScore + SEM), 
@@ -1912,7 +1939,7 @@ Fig4a = summary_df %>%
 
 ```{r Fig4b - AUC Double-Cre}
 
-Fig4b = auc_individual %>%
+Fig4b = DC_auc_individual %>%
   filter(Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
   ggplot(aes(x = Genotype, y = AUC, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
@@ -1933,7 +1960,7 @@ Fig4b = auc_individual %>%
 ## Fig4c - Onset Day
 
 ```{r Fig4c Onset Day}
-Fig4c = onsetday %>% 
+Fig4c = DConsetday %>% 
   filter(Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
   ggplot(aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
@@ -1950,7 +1977,7 @@ Fig4c = onsetday %>%
 ```
 ## Fig 4d - Percent Incidence
 ```{r}
-Fig4d = onset_summary %>%
+Fig4d = DConset_summary %>%
   filter(Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
   mutate(
     n_no_onset   = Total_n - n_onset,
@@ -1991,7 +2018,7 @@ Fig4d = onset_summary %>%
 
 ## Fig 4e - Peak Disease Score
 ```{r}
-Fig4e = peakday %>%
+Fig4e = DCpeakday %>%
   filter(Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
   ggplot(aes(x = Genotype, y = Peak_score, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
@@ -2010,15 +2037,15 @@ Fig4e = peakday %>%
 ## Fig 4f - Peak Day
 ```{r}
 # Filter out any animals that never develop (i.e. peak score of Day1)
-filtpeakday_double <- onsetday %>%
+filtDCpeakday_double <- DConsetday %>%
   filter(Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
   select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
   left_join(
-    peakday %>% select(AnimalID, Peak_day, Peak_score),
+    DCpeakday %>% select(AnimalID, Peak_day, Peak_score),
     by = "AnimalID"
   )
 
-Fig4f = ggplot(filtpeakday_double, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
+Fig4f = ggplot(filtDCpeakday_double, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
@@ -2033,15 +2060,15 @@ Fig4f = ggplot(filtpeakday_double, aes(x = Genotype, y = Peak_day, fill = Genoty
 ```
 
 ```{r}
-filtpeakday_double_filt <- onsetday %>%
+filtpeakday_DCdouble_filt <- DConsetday %>%
   filter(Day_of_Onset < 55, Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
   select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
   left_join(
-    peakday %>% select(AnimalID, Peak_day, Peak_score),
+    DCpeakday %>% select(AnimalID, Peak_day, Peak_score),
     by = "AnimalID"
   )
 
-Fig4f1 = ggplot(filtpeakday_double_filt, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
+Fig4f1 = ggplot(filtpeakday_DCdouble_filt, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
@@ -2065,18 +2092,18 @@ Fig4_grid <- plot_grid(
   #4a
   Fig4a + theme(
     legend.position = "inside", 
-    legend.position.inside = c(0.50, 0.90),
+    legend.position.inside = c(0.5, 0.90),
     legend.text = element_text(size = 12),   # legend group labels
     legend.title = element_text(size = 12),
-    legend.key.size = unit(0.8, "cm"),
+    legend.key.size = unit(0.5, "cm"),
     axis.text.y = element_text(size = 12), 
     axis.title.y = element_text(size = 14)) + guides(color = guide_legend(ncol = 3)),
   #4b
   Fig4b + theme(legend.position = "inside", 
-                legend.position.inside = c(0.60, 0.90),
+                legend.position.inside = c(0.58, 0.90),
                 legend.text = element_text(size = 12),   # legend group labels
                 legend.title = element_text(size = 12),
-                legend.key.size = unit(0.8, "cm"), 
+                legend.key.size = unit(0.5, "cm"), 
                 axis.text.y = element_text(size = 12), 
                 axis.title.y = element_text(size = 14)) + guides(fill = guide_legend(ncol = 4)) , 
   Fig4c + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
