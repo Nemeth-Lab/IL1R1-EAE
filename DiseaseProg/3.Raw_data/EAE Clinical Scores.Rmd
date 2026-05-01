@@ -259,7 +259,22 @@ auc_all = auc_individual %>%
 
 ### S1a - Stats
 
-```{r S1a Stats}
+```{r S1a Stats - Clinical Scores - GLMM }
+
+library(lme4)
+library("ordinal")
+
+Scores =  c("0", "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4")
+
+scorefct = factor(Scores, levels = Scores, ordered = T)
+
+long_df_single = long_df_single %>%
+  mutate(Score = factor(Score, 
+                         levels = scorefct, 
+                         ordered = TRUE))
+
+
+
 ```
 
 ## Figure S1a
@@ -314,7 +329,9 @@ library(emmeans)
 # Works with both lm and lmer
 #emmeans(aucmod,   pairwise ~ Genotype)
 
-AUCstats = emmeans(aucmodrandom, pairwise ~ Genotype,adjust = "tukey")
+AUCstats = emmeans(aucmodrandom, pairwise ~ Genotype, adjust = "tukey")
+
+AUC1 = logistf(AUC ~ Genotype , auc_individual)
 
 print(AUCstats)
 
@@ -390,6 +407,17 @@ onsetstats = emmeans(onsetmodrandom, pairwise ~ Genotype,adjust = "tukey")
 
 print(onsetstats)
 
+
+
+res.cox <- coxph(Surv(Day_of_Onset, ifOnset ) ~ Genotype, data = onsetday)
+
+summary(res.cox)
+
+
+# Test PH assumption — should be non-significant
+cox.zph(res.cox)
+plot(cox.zph(res.cox))  # look for non-flat lines
+
 ```
 
 ## Figure S1d - ALL Percent Onset
@@ -453,7 +481,7 @@ s1d
 ```
 
 #### S1d - Stats
-```{r S1d Stats Firths Method}
+```{r S1d Stats - Percent Incidence - Firths Method}
 
 #Firth's Penalized logistic regression - since there is separation with rr and other genotypes being 0%.
 
