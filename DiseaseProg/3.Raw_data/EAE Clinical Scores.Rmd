@@ -255,29 +255,17 @@ auc_all = auc_individual %>%
                             
 ```
 
-### Figure S1a - ALL SCORES
+## Figure S1a - ALL SCORES
 
 ### S1a - Stats
 
 ```{r S1a Stats - Clinical Scores - GLMM }
 
-library(lme4)
-library("ordinal")
-
-Scores =  c("0", "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4")
-
-scorefct = factor(Scores, levels = Scores, ordered = T)
-
-long_df_single = long_df_single %>%
-  mutate(Score = factor(Score, 
-                         levels = scorefct, 
-                         ordered = TRUE))
-
-
+##USE AUC
 
 ```
 
-## Figure S1a
+### Figure S1a plot
 ```{r Supplementary Figures ALL SINGLE GENOTYPES}
 library(ggplot2)
 
@@ -304,49 +292,106 @@ s1a
 
 ## Figure S1b - ALL AUC
 
-#### S1b - AUC Stats
+### S1b - AUC Stats
 ```{r S1b AUC Stats}
+## Normality check
 
-# Test whether null model is better than full model 
-aucnullmod = lmer(AUC ~ 1 + (1 | Cohort), auc_individual, REML = FALSE) # Null model 
+ggplot(auc_individual, aes(sample = AUC)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
 
-aucmod = lmer(AUC ~ Genotype + Cohort + (1 | Cohort), auc_individual, REML = FALSE) # Model considering Cohort as fixed effect
+
+ggplot(auc_individual, aes(sample = AUC)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~Genotype, scales = "free_y") +
+  labs(title = "Q-Q Plot by Genotype")
+
+# data is not normal!
 
 
-anova(aucnullmod, aucmod)  
+# Kruskal Wallis Test
 
+library(dunn.test)
 
-#Test whether Cohort is better suited as a fixed or random effect
+kruskal_result <- kruskal.test(AUC ~ Genotype, data = auc_individual)
 
-aucmodrandom = lmer(AUC ~ Genotype + (1 | Cohort), auc_individual, REML = FALSE) #Model considering Cohort as random effect
+print(kruskal_result)
 
-anova(aucnullmod, aucmod, aucmodrandom)
+# Dunn's Test for pairwise comparisons
+AUCdunn_result <- dunn.test(
+  x    = auc_individual$AUC,
+  g    = auc_individual$Genotype,
+  method = "bh",      # Benjamini-Hochberg
+  alph = 0.05,
+  list = TRUE
+)
 
-###Note: Model as random effect is better
+## mixed model to account for Cohort
+library(lmerTest) 
+aucnullmod = lmer(AUC ~ 1 + (1 | Cohort), auc_individual, REML = TRUE) # Null model 
+aucmodrandom = lmer(AUC ~ Genotype + (1 | Cohort), auc_individual, REML = TRUE)
+
+#Model considering Cohort as random effect, Restricted Maximum Likelihood estimation = REML takes account of the number of (fixed effects) parameters estimated, losing 1 degree of freedom for each.
+
+summary(aucmodrandom)  # shows p-values via Satterthwaite approximation
+
+anova(aucnullmod, aucmodrandom) #aucmodrandom is more appropriate
 
 library(emmeans)
+library(multcomp)
 
-# Works with both lm and lmer
-#emmeans(aucmod,   pairwise ~ Genotype)
 
-AUCstats = emmeans(aucmodrandom, pairwise ~ Genotype, adjust = "tukey")
+AUCstats = emmeans(aucmodrandom, pairwise ~ Genotype,adjust = "BH")
 
-AUC1 = logistf(AUC ~ Genotype , auc_individual)
+AUCmodel_means <- emmeans(aucmodrandom, ~ Genotype)
+
+AUC_cld_results <- cld(AUCmodel_means, Letters = letters, adjust = "BH")
+
+summary(AUC_cld_results)
 
 print(AUCstats)
 
+AUCstatsDF = tibble(AUC_cld_results)
 
+write.csv(AUCdunn_result, "AUC_dunn.csv")
+write.csv(AUCstats, "AUC_mixedmodel.csv")
 ```
 
-#### Figure S1b
+### Figure S1b
 
 ```{r S1b - AUC}
+library(ggpubr)
+
+comparison_matrix <- c(
+  "GR-CamK", "GR-CD", "GR-CXC", "GR-Lysm", "GR-rr", 
+  "GR-Slco", "GR-Tie2flox", "GR-Vglut",
+  "Tie-CamK", "Tie-CD", "Tie-CXC", "Tie-Lysm", "Tie-rr", "Tie-Slco",
+  "Slco-WT", "Lysm-WT", "CamK-WT", "CD-WT", "CXC-WT", 
+  "Tie2flox-WT", "Vglut-WT"
+)
+maxAUC = auc_individual %>%
+  group_by(Genotype)%>%
+  summarise(max_AUC = max(AUC)) %>%
+  as.tibble()
+
+AUCstatsDF = AUCstatsDF %>%
+  left_join(maxAUC, by = "Genotype")
+
+
 s1b = ggplot(auc_individual, aes(x = Genotype, y = AUC, fill = Genotype)) + 
-  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
-  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+    stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", linewidth = 1) +
+  geom_text(data = AUCstatsDF,
+            aes(x = Genotype, y = max_AUC + 10, label = .group),
+            vjust = -0.5, 
+            size = 6) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   coord_cartesian(ylim = c(-0.5, 200), expand = c(0,1)) +
-  labs(title = "",
+    labs(title = "",
        x = "Genotype",
        y = "AUC") +
   theme_classic() +
@@ -354,10 +399,15 @@ s1b = ggplot(auc_individual, aes(x = Genotype, y = AUC, fill = Genotype)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
+
+
+
 s1b
 ```
 
-### Figure S1c - ALL Onset Day
+##Figure S1c - ALL Onset Day
+
+### Figure S1c Figure 
 
 ```{r S1c - Onset Day}
 print(onset_summary)     #for grouped values
@@ -365,6 +415,9 @@ print(onset_summary)     #for grouped values
 s1c = ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_text(data = Onset_cld_resultsDF,
+            aes(x = Genotype, y = max_onset + 3, label = .group),
+              size = 6) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   scale_y_continuous(limits = c(0, 60), expand = c(0,0.0005)) +
   labs(title = "",
@@ -375,10 +428,56 @@ s1c = ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
+s1c
 ```
 
 #### S1c - Stats
 ```{r S1c Stats }
+
+## Normality check
+
+ggplot(onsetday, aes(sample = Day_of_Onset)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
+
+
+ggplot(onsetday, aes(sample = Day_of_Onset)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~Genotype, scales = "free_y") +
+  labs(title = "Q-Q Plot by Genotype")
+
+# data is not normal!
+
+###################NONPARAMETRIC TEST - KRUSKAL WALLIS#############
+# Kruskal Wallis Test
+install.packages("FSA")
+library(FSA)
+
+install.packages("agricolae")
+
+library(agricolae)
+library(dunn.test)
+library(rcompanion)
+
+
+kruskal_result_onset <- kruskal.test(Day_of_Onset ~ Genotype, data = onsetday)
+
+print(kruskal_result_onset)
+
+# Dunn's Test for pairwise comparisons
+Onsetdunn_result <- dunn.test(
+  x    = onsetday$Day_of_Onset,
+  g    = onsetday$Genotype,
+  method = "bh",      # Benjamini-Hochberg
+  alph = 0.05,
+  list = TRUE
+)
+
+################## LINEAR MIXED EFFECTS MODEL ############################################
 
 # Test whether null model is better than full model 
 onsetnullmod = lmer(Day_of_Onset ~ 1 + (1 | Cohort), onsetday) # Null model 
@@ -397,6 +496,7 @@ anova(onsetnullmod, onsetmod, onsetmodrandom)
 
 ###Note: Model as random effect is better
 
+#################POST-HOC COMPARISONS#################################################
 
 library(emmeans)
 
@@ -408,15 +508,28 @@ onsetstats = emmeans(onsetmodrandom, pairwise ~ Genotype,adjust = "tukey")
 print(onsetstats)
 
 
+########ASSIGN SIGN TO LETTER ##### BASED ON GLM, NOT KRUSKAL WALLIS ##################
+Onset_cld_results <- cld(onsetstats, Letters = letters, adjust = "BH")
 
-res.cox <- coxph(Surv(Day_of_Onset, ifOnset ) ~ Genotype, data = onsetday)
+summary(Onset_cld_results)
 
-summary(res.cox)
+print(AUCstats)
+
+Onset_cld_resultsDF = tibble(Onset_cld_results)
+
+Onset_cld_resultsDF = Onset_cld_resultsDF %>%
+  mutate(.group = str_trim(.group))
 
 
-# Test PH assumption — should be non-significant
-cox.zph(res.cox)
-plot(cox.zph(res.cox))  # look for non-flat lines
+maxonset = onsetday %>%
+  group_by(Genotype)%>%
+  summarise(mean_onset = mean(Day_of_Onset)) %>%
+  as.tibble()
+
+Onset_cld_resultsDF = Onset_cld_resultsDF %>%
+  left_join(maxonset, by = "Genotype")
+
+#########################
 
 ```
 
@@ -461,7 +574,7 @@ s1d = onset_summary %>%
     labels = c("Did not develop EAE", "Developed EAE")
   ) +
   scale_y_continuous(
-    limits = c(0, 100.5),
+    limits = c(0, 110),
     labels = scales::percent_format(scale = 1), 
     expand = c(0,0.0005)
   ) +
@@ -474,7 +587,10 @@ s1d = onset_summary %>%
   theme(axis.text.x = element_text(face = "bold",, angle = 45, hjust = 1),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels) + 
   scale_x_discrete(labels = genotype_labels)
+
+
 s1d
+
 #onsetday          #for individual values 
 #onset_summary     #for grouped values
 
@@ -497,8 +613,28 @@ anova(model_null, model_full)
 
 incidencestats = emmeans(model_full, pairwise ~ Genotype, adjust = "tukey", type = "response")
 
+incidencestats
 
 
+Incidence_cld_results <- cld(incidencestats, Letters = letters, adjust = "BH")
+
+summary(Incidence_cld_results)
+
+print(Incidence_cld_results)
+
+Incidence_cld_resultsDF = tibble(Onset_cld_results)
+
+Incidence_cld_resultsDF = Incidence_cld_resultsDF %>%
+  mutate(.group = str_trim(.group))
+
+
+#maxonset = onsetday %>%
+ # group_by(Genotype)%>%
+ # summarise(mean_onset = mean(Day_of_Onset)) %>%
+ # as.tibble()
+
+#Incidence_cld_resultsDF = Incidence_cld_resultsDF %>%
+  #left_join(maxincidence, by = "Genotype")
 ```
 
 ## Figure S1e - ALL Peak Score
@@ -821,7 +957,14 @@ auc_all_geno = auc_individual_geno %>%
 
 
 ```
-## Figure S2a - Scores
+
+## Figure S2a Stats
+
+```{r Figure S2a Stats}
+
+```
+
+## Figure S2a - Scores Plot
 
 ```{r Fig S2 graphs}
 
@@ -849,6 +992,36 @@ ggsave(
   dpi    = 300,
   units  = "in"
 )
+
+```
+
+## Figure S2b Stats
+
+```{r Figure S2b Stats}
+
+ggplot(auc_individual_geno, aes(sample = AUC)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
+
+ggplot(auc_individual_geno, aes(sample = AUC)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~Genotype, scales = "free_y") +
+  labs(title = "Q-Q Plot by Genotype")
+
+shapiro.test(auc_individual_geno$AUC[auc_individual_geno$Genotype == "GR"])
+
+# p value for Shapiro Wilkes is 0..058 i.e. not-significant == consider data normally distributed.
+
+# Welch Two sample t test 
+
+genotest = t.test(AUC ~ Genotype, data = auc_individual_geno)
+
+print(genotest)
+
 
 ```
 
@@ -1155,7 +1328,7 @@ Fig1c = onsetday %>%
 
 ## Figure 1d - Percent Incidence Endothelial 
 
-```{r Peak Score Figure 1d -  Endothelial contribution to EAE}
+```{r Percent Incidence Figure 1d -  Endothelial contribution to EAE}
 
 Fig1d = onset_summary %>%
   filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")) %>%
@@ -1409,7 +1582,7 @@ Fig2c
 
 ## Figure 2d - Percent Incidence
 
-```{r Peak Score Figure 1d -  Endothelial contribution to EAE}
+```{r  Percent Incidence 2d -  Endothelial contribution to EAE}
 
 Fig2d = onset_summary %>%
   filter(Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD")) %>%
