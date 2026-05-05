@@ -316,18 +316,30 @@ ggplot(auc_individual, aes(sample = AUC)) +
 # Kruskal Wallis Test
 
 library(dunn.test)
+library(multcompView)
 
-kruskal_result <- kruskal.test(AUC ~ Genotype, data = auc_individual)
-
-print(kruskal_result)
-
-# Dunn's Test for pairwise comparisons
+# Run Dunn's test
 AUCdunn_result <- dunn.test(
-  x    = auc_individual$AUC,
-  g    = auc_individual$Genotype,
-  method = "bh",      # Benjamini-Hochberg
-  alph = 0.05,
-  list = TRUE
+  x      = auc_individual$AUC,
+  g      = auc_individual$Genotype,
+  method = "bh",
+  alph   = 0.05,
+  list   = TRUE
+)
+
+# Extract p-values and name them correctly for multcompView
+# multcompView needs names in format "Group1-Group2"
+pvals <- AUCdunn_result$P.adjusted
+names(pvals) <- gsub(" - ", "-", AUCdunn_result$comparisons)
+
+# Generate compact letter display
+letters_cld <- multcompLetters(pvals, threshold = 0.05)
+print(letters_cld)
+
+# Convert to dataframe for plotting
+cld_df <- data.frame(
+  Genotype = names(letters_cld$Letters),
+  Letter   = letters_cld$Letters
 )
 
 ## mixed model to account for Cohort
@@ -378,15 +390,16 @@ maxAUC = auc_individual %>%
   summarise(max_AUC = max(AUC)) %>%
   as.tibble()
 
-AUCstatsDF = AUCstatsDF %>%
+
+cld_df = cld_df %>%
   left_join(maxAUC, by = "Genotype")
 
 
 s1b = ggplot(auc_individual, aes(x = Genotype, y = AUC, fill = Genotype)) + 
     stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", linewidth = 1) +
-  geom_text(data = AUCstatsDF,
-            aes(x = Genotype, y = max_AUC + 10, label = .group),
+  geom_text(data = cld_df,
+            aes(x = Genotype, y = max_AUC + 10, label = Letter),
             vjust = -0.5, 
             size = 6) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
@@ -407,31 +420,7 @@ s1b
 
 ##Figure S1c - ALL Onset Day
 
-### Figure S1c Figure 
-
-```{r S1c - Onset Day}
-print(onset_summary)     #for grouped values
-
-s1c = ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) + 
-  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
-  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
-  geom_text(data = Onset_cld_resultsDF,
-            aes(x = Genotype, y = max_onset + 3, label = .group),
-              size = 6) +
-  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
-  scale_y_continuous(limits = c(0, 60), expand = c(0,0.0005)) +
-  labs(title = "",
-       x = "Genotype",
-       y = "Day of Disease Onset (>1)") +
-  theme_classic() +
-  theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
-  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
-  scale_color_manual(values = genotype_colors, labels = genotype_labels)
-
-s1c
-```
-
-#### S1c - Stats
+#### S1c - Onset day Stats
 ```{r S1c Stats }
 
 ## Normality check
@@ -453,6 +442,7 @@ ggplot(onsetday, aes(sample = Day_of_Onset)) +
 # data is not normal!
 
 ###################NONPARAMETRIC TEST - KRUSKAL WALLIS#############
+
 # Kruskal Wallis Test
 install.packages("FSA")
 library(FSA)
@@ -476,6 +466,22 @@ Onsetdunn_result <- dunn.test(
   alph = 0.05,
   list = TRUE
 )
+
+# Extract p-values and name them correctly for multcompView
+# multcompView needs names in format "Group1-Group2"
+pvals_onset <- Onsetdunn_result$P.adjusted
+names(pvals_onset) <- gsub(" - ", "-", Onsetdunn_result$comparisons)
+
+# Generate compact letter display
+letters_cld_onset <- multcompLetters(pvals_onset, threshold = 0.05)
+print(letters_cld_onset)
+
+# Convert to dataframe for plotting
+cld_df_onset <- data.frame(
+  Genotype = names(letters_cld_onset$Letters),
+  Letter   = letters_cld_onset$Letters
+)
+
 
 ################## LINEAR MIXED EFFECTS MODEL ############################################
 
@@ -532,6 +538,32 @@ Onset_cld_resultsDF = Onset_cld_resultsDF %>%
 #########################
 
 ```
+### Figure S1c Figure 
+
+```{r S1c - Onset Day}
+print(onset_summary)     #for grouped values
+
+s1c = ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) + 
+  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+    geom_text(data = cld_df_onset,
+            aes(x = Genotype, y = 56, label = Letter),
+            vjust = -0.5, 
+            size = 6) +
+  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
+  scale_y_continuous(limits = c(0, 60), expand = c(0,0.0005)) +
+  labs(title = "",
+       x = "Genotype",
+       y = "Day of Disease Onset (>1)") +
+  theme_classic() +
+  theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
+  scale_color_manual(values = genotype_colors, labels = genotype_labels)
+
+s1c
+```
+
+
 
 ## Figure S1d - ALL Percent Onset
 ```{r}
@@ -547,6 +579,45 @@ onset_summary_long = onset_summary %>%
     values_to = "Percentage"
   ) %>%
   mutate(Status = factor(Status, levels = c("Pct_no_onset", "Pct_onset")))
+```
+
+#### S1d - Stats
+```{r S1d Stats - Percent Incidence - Firths Method}
+
+#Firth's Penalized logistic regression - since there is separation with rr and other genotypes being 0%.
+
+# When one genotype has 0% or 100% onset, regular logistic regression can't estimate coefficients (they go to ±infinity). Firth's penalized likelihood fixes this.
+
+library(logistf)
+library(multcomp)
+library(multcompView)
+
+model_full <- logistf(ifOnset ~ Genotype + Cohort, data = onsetday)
+model_null <- logistf(ifOnset ~ Cohort, data = onsetday)
+
+# Likelihood ratio test
+anova(model_null, model_full)
+
+incidencestats = emmeans(model_full, pairwise ~ Genotype, adjust = "tukey", type = "response")
+
+incidencestats
+
+
+cld_incidence <- cld(incidencestats$emmeans, 
+                  adjust   = "tukey",
+                  Letters  = letters,
+                  alpha    = 0.05,
+                  reversed = TRUE)  # reversed=TRUE so 'a' = highest mean
+
+print(cld_incidence)
+
+# cld() output is already a clean dataframe — no manual extraction needed
+cld_df_incidence <- as.data.frame(cld_incidence)
+
+# Clean up the letter column (removes spaces multcomp sometimes adds)
+cld_df_incidence$.group <- trimws(cld_df_incidence$.group)
+
+
 ```
 
 ```{r S1d Percent Incidence}
@@ -569,6 +640,11 @@ s1d = onset_summary %>%
     position = position_stack(vjust = 0.75),
     size = 2, fontface = "bold", color = "white"
   ) +
+  geom_text(data = cld_df_incidence, aes(x = Genotype, y   = 100 + 5,  # offset above error bar
+                label = trimws(.group)),    # trimws removes extra spaces
+            inherit.aes  = FALSE,
+            size     = 5, 
+            fontface = "bold") +
   scale_fill_manual(
     values = c("Pct_no_onset" = "grey", "Pct_onset" = "red"),
     labels = c("Did not develop EAE", "Developed EAE")
@@ -589,53 +665,13 @@ s1d = onset_summary %>%
   scale_x_discrete(labels = genotype_labels)
 
 
-s1d
-
+s1d 
 #onsetday          #for individual values 
 #onset_summary     #for grouped values
 
 ```
 
-#### S1d - Stats
-```{r S1d Stats - Percent Incidence - Firths Method}
 
-#Firth's Penalized logistic regression - since there is separation with rr and other genotypes being 0%.
-
-# When one genotype has 0% or 100% onset, regular logistic regression can't estimate coefficients (they go to ±infinity). Firth's penalized likelihood fixes this.
-
-library(logistf)
-
-model_full <- logistf(ifOnset ~ Genotype + Cohort, data = onsetday)
-model_null <- logistf(ifOnset ~ Cohort, data = onsetday)
-
-# Likelihood ratio test
-anova(model_null, model_full)
-
-incidencestats = emmeans(model_full, pairwise ~ Genotype, adjust = "tukey", type = "response")
-
-incidencestats
-
-
-Incidence_cld_results <- cld(incidencestats, Letters = letters, adjust = "BH")
-
-summary(Incidence_cld_results)
-
-print(Incidence_cld_results)
-
-Incidence_cld_resultsDF = tibble(Onset_cld_results)
-
-Incidence_cld_resultsDF = Incidence_cld_resultsDF %>%
-  mutate(.group = str_trim(.group))
-
-
-#maxonset = onsetday %>%
- # group_by(Genotype)%>%
- # summarise(mean_onset = mean(Day_of_Onset)) %>%
- # as.tibble()
-
-#Incidence_cld_resultsDF = Incidence_cld_resultsDF %>%
-  #left_join(maxincidence, by = "Genotype")
-```
 
 ## Figure S1e - ALL Peak Score
 
@@ -643,6 +679,11 @@ Incidence_cld_resultsDF = Incidence_cld_resultsDF %>%
 s1e = ggplot(peakday, aes(x = Genotype, y = Peak_score, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_text(data = cld_df_ps, aes(x = Genotype, y   = max_score + 0.5,  
+                label = trimws(Letter)),    # trimws removes extra spaces
+            inherit.aes  = FALSE,
+            size     = 5, 
+            fontface = "bold") +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   scale_y_continuous(limits = c(0, 5), expand = c(0,0.0005)) +
   labs(title = "",
@@ -653,10 +694,71 @@ s1e = ggplot(peakday, aes(x = Genotype, y = Peak_score, fill = Genotype)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
+s1e
 ```
 
 #### S1e - Stats
 ```{r S1e Stats}
+
+
+## Normality check
+
+ggplot(peakday, aes(sample = Peak_score)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
+
+
+ggplot(peakday, aes(sample = Peak_score)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~Genotype, scales = "free_y") +
+  labs(title = "Q-Q Plot by Genotype")
+
+
+
+
+kruskal_result_peakscore <- kruskal.test(Peak_score~ Genotype, data = peakday)
+
+print(kruskal_result_peakscore)
+
+# Dunn's Test for pairwise comparisons
+Peakscoredunn_result <- dunn.test(
+  x    = peakday$Peak_score,
+  g    = peakday$Genotype,
+  method = "bh",      # Benjamini-Hochberg
+  alph = 0.05,
+  list = TRUE
+)
+
+# Extract p-values and name them correctly for multcompView
+# multcompView needs names in format "Group1-Group2"
+pvals_ps <- Peakscoredunn_result$P.adjusted
+names(pvals_ps) <- gsub(" - ", "-", Peakscoredunn_result$comparisons)
+
+# Generate compact letter display
+letters_cld_ps <- multcompLetters(pvals_ps, threshold = 0.05)
+print(letters_cld_ps)
+
+# Convert to dataframe for plotting
+cld_df_ps <- data.frame(
+  Genotype = names(letters_cld_ps$Letters),
+  Letter   = letters_cld_ps$Letters
+)
+
+
+maxpeakscore = peakday %>%
+  group_by(Genotype)%>%
+  summarise(max_score = max(Peak_score)) %>%
+  as.tibble()
+
+cld_df_ps = cld_df_ps %>%
+  left_join(maxpeakscore, by = "Genotype")
+#####################################################################
+
+
 # Test whether null model is better than full model 
 peaknullmod = lmer(Peak_score ~ 1 + (1 | Cohort), peakday) # Null model 
 
@@ -693,25 +795,70 @@ print(peakscorestats)
 ```
 
 ## Figure S1f - ALL Peak score Day (with non developers)
-
-```{r S1f - Peak Score (w nondevelopers)}
-s1f = ggplot(peakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
-  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
-  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
-  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
-  scale_y_continuous(limits = c(0, 60), breaks = seq(0, 100, by = 5), expand = c(0,0.0005)) +
-  labs(title = "",
-       x = "Genotype",
-       y = "Day of Peak Score") +
-  theme_classic() +
-  theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
-  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
-  scale_color_manual(values = genotype_colors, labels = genotype_labels)
-
-```
-
 #### S1f - Stats
+
 ```{r S1f - Day of peak score Stats}
+
+## Normality check
+
+ggplot(peakday, aes(sample = Peak_day)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
+
+
+ggplot(peakday, aes(sample = Peak_day)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~Genotype, scales = "free_y") +
+  labs(title = "Q-Q Plot by Genotype")
+
+
+
+
+kruskal_result_peakday <- kruskal.test(Peak_day~ Genotype, data = peakday)
+
+print(kruskal_result_peakday)
+
+# Dunn's Test for pairwise comparisons
+Peakdaydunn_result <- dunn.test(
+  x    = peakday$Peak_day,
+  g    = peakday$Genotype,
+  method = "bh",      # Benjamini-Hochberg
+  alph = 0.05,
+  list = TRUE
+)
+
+# Extract p-values and name them correctly for multcompView
+# multcompView needs names in format "Group1-Group2"
+pvals_pd <- Peakdaydunn_result$P.adjusted
+names(pvals_pd) <- gsub(" - ", "-", Peakdaydunn_result$comparisons)
+
+# Generate compact letter display
+letters_cld_pd <- multcompLetters(pvals_pd, threshold = 0.05)
+print(letters_cld_pd)
+
+# Convert to dataframe for plotting
+cld_df_pd <- data.frame(
+  Genotype = names(letters_cld_pd$Letters),
+  Letter   = letters_cld_pd$Letters
+)
+
+
+maxpeakday = peakday %>%
+  group_by(Genotype)%>%
+  summarise(max_day = max(Peak_day)) %>%
+  as.tibble()
+
+cld_df_pd = cld_df_pd %>%
+  left_join(maxpeakday, by = "Genotype")
+
+
+
+#####################################################################
+
 
 # Test whether null model is better than full model 
 daynullmod = lmer(Peak_day ~ 1 + (1 | Cohort), peakday) # Null model 
@@ -741,14 +888,31 @@ daystats = emmeans(daymodrandom, pairwise ~ Genotype,adjust = "tukey")
 
 print(daystats)
 
-
-
-
-
-
-
-
 ```
+### S1f Figure
+```{r S1f - Peak Score (w nondevelopers)}
+s1f = ggplot(peakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
+  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
+  scale_y_continuous(limits = c(0, 60), breaks = seq(0, 100, by = 5), expand = c(0,0.0005)) +
+  geom_text(data = cld_df_pd, aes(x = Genotype, y   = max_day + 3,  
+                label = trimws(Letter)),    # trimws removes extra spaces
+            inherit.aes  = FALSE,
+            size     = 5, 
+            fontface = "bold") +
+  labs(title = "",
+       x = "Genotype",
+       y = "Day of Peak Score") +
+  theme_classic() +
+  theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
+  scale_color_manual(values = genotype_colors, labels = genotype_labels)
+
+s1f
+```
+
+
 
 ## Fig S1f-1 - ALL Peak score Day (without non developers)
 
