@@ -71,7 +71,7 @@ df = df %>%
 
 weights = weights %>% 
   select(!"Day56")
-
+m
 #Filter incomplete genotypes that lack sample size
 df = df %>% 
   filter(!Genotype %in% c("GFAP", "CXCflox", "Vglutflox", "Slcoflox") )
@@ -125,7 +125,7 @@ genotype_labels <- c(
 ```{r ReOrder factored variables}
 
 #Reorder genotypes for graphing/stats
-df1$Genotype = factor(df1$Genotype, levels = c("WT", "GR", "rr","Tie2flox", "Tie", "Slco", "Lysm" ,"CXC", "Vglut", "CamK", "CD", "Slco-CD"))
+df1$Genotype = factor(df1$Genotype, levels = c("WT", "GR", "Gr_r", "rr","Tie2flox", "Tie", "Slco", "Lysm" ,"CXC", "Vglut", "CamK", "CD", "Slco-CD"))
 
 #Reclassifies variables as factors for lm and glm/mixed-effects models.
 df1$Cage = as.factor(df1$Cage)
@@ -257,7 +257,7 @@ auc_all = auc_individual %>%
 
 ## Figure S1a - ALL SCORES
 
-### S1a - Stats
+### Stats
 
 ```{r S1a Stats - Clinical Scores - GLMM }
 
@@ -265,7 +265,7 @@ auc_all = auc_individual %>%
 
 ```
 
-### Figure S1a plot
+### Figure
 ```{r Supplementary Figures ALL SINGLE GENOTYPES}
 library(ggplot2)
 
@@ -292,7 +292,7 @@ s1a
 
 ## Figure S1b - ALL AUC
 
-### S1b - AUC Stats
+### Stats
 ```{r S1b AUC Stats}
 ## Normality check
 
@@ -342,6 +342,8 @@ cld_df <- data.frame(
   Letter   = letters_cld$Letters
 )
 
+
+################################################################
 ## mixed model to account for Cohort
 library(lmerTest) 
 aucnullmod = lmer(AUC ~ 1 + (1 | Cohort), auc_individual, REML = TRUE) # Null model 
@@ -373,7 +375,7 @@ write.csv(AUCdunn_result, "AUC_dunn.csv")
 write.csv(AUCstats, "AUC_mixedmodel.csv")
 ```
 
-### Figure S1b
+### Figure
 
 ```{r S1b - AUC}
 library(ggpubr)
@@ -420,7 +422,7 @@ s1b
 
 ##Figure S1c - ALL Onset Day
 
-#### S1c - Onset day Stats
+#### Stats
 ```{r S1c Stats }
 
 ## Normality check
@@ -538,7 +540,7 @@ Onset_cld_resultsDF = Onset_cld_resultsDF %>%
 #########################
 
 ```
-### Figure S1c Figure 
+### Figure 
 
 ```{r S1c - Onset Day}
 print(onset_summary)     #for grouped values
@@ -566,6 +568,7 @@ s1c
 
 
 ## Figure S1d - ALL Percent Onset
+
 ```{r}
 onset_summary_long = onset_summary %>%
   mutate(
@@ -581,7 +584,7 @@ onset_summary_long = onset_summary %>%
   mutate(Status = factor(Status, levels = c("Pct_no_onset", "Pct_onset")))
 ```
 
-#### S1d - Stats
+#### Stats
 ```{r S1d Stats - Percent Incidence - Firths Method}
 
 #Firth's Penalized logistic regression - since there is separation with rr and other genotypes being 0%.
@@ -619,7 +622,7 @@ cld_df_incidence$.group <- trimws(cld_df_incidence$.group)
 
 
 ```
-
+#### Figure
 ```{r S1d Percent Incidence}
 s1d = onset_summary %>%
   mutate(
@@ -675,6 +678,7 @@ s1d
 
 ## Figure S1e - ALL Peak Score
 
+#### Figure
 ```{r S1e - Peak Scores}
 s1e = ggplot(peakday, aes(x = Genotype, y = Peak_score, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
@@ -697,7 +701,7 @@ s1e = ggplot(peakday, aes(x = Genotype, y = Peak_score, fill = Genotype)) +
 s1e
 ```
 
-#### S1e - Stats
+#### Stats
 ```{r S1e Stats}
 
 
@@ -795,7 +799,7 @@ print(peakscorestats)
 ```
 
 ## Figure S1f - ALL Peak score Day (with non developers)
-#### S1f - Stats
+#### Stats
 
 ```{r S1f - Day of peak score Stats}
 
@@ -889,7 +893,7 @@ daystats = emmeans(daymodrandom, pairwise ~ Genotype,adjust = "tukey")
 print(daystats)
 
 ```
-### S1f Figure
+### Figure
 ```{r S1f - Peak Score (w nondevelopers)}
 s1f = ggplot(peakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
@@ -915,7 +919,7 @@ s1f
 
 
 ## Fig S1f-1 - ALL Peak score Day (without non developers)
-
+#### Figure
 ```{r S1-f1 - Peak score Day (without non developers)}
 # Filter out any animals that never develop (i.e. peak score of Day1)
 filtpeakday <- onsetday %>%
@@ -942,7 +946,7 @@ s1f1 = ggplot(filtpeakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) +
 
 ```
 
-#### S1f1 - Stats
+#### Stats
 ```{r S1f1 Stats}
 
 # Test whether null model is better than full model 
@@ -1070,7 +1074,10 @@ onsetday_geno = genedosage %>%
       if (length(first_day) > 0) min(first_day) else 55 #Prints day 55 if onset is not reached. 
     }, 
     .groups = "drop"
-  ) 
+  ) %>%
+  mutate(
+    ifOnset = Day_of_Onset < 55
+  )
 
 # Summary stats of onset day and incidence (%)
 onset_sum_geno <- onsetday_geno %>%
@@ -1108,7 +1115,7 @@ auc_individual_geno = genedosage %>%
 
 # Creates means, SD, and SEM for AUC by Genotype
 
-auc_all_geno = auc_individual_geno %>%
+auc_all_geno = auc_indivizdual_geno %>%
    group_by(Genotype) %>%
   summarize( 
     meanAUC = mean(AUC), 
@@ -1122,13 +1129,11 @@ auc_all_geno = auc_individual_geno %>%
 
 ```
 
-## Figure S2a Stats
+## Figure S2a - AUC
 
-```{r Figure S2a Stats}
+#### Stats - No stats
 
-```
-
-## Figure S2a - Scores Plot
+#### Figure
 
 ```{r Fig S2 graphs}
 
@@ -1137,7 +1142,7 @@ FigS2a = summary_geno %>%
   geom_line(mapping = ) +
   geom_errorbar(aes(ymin = MeanScore - SEM, ymax = MeanScore + SEM), 
                 width = 10, position = position_dodge(width = 0.3), linewidth = 0.5) +
-  geom_point(position = position_dodge(width = 0.3)) +
+    geom_point(position = position_dodge(width = 0.3)) +
     ylim(0, 4) +
   scale_x_continuous(breaks = seq(0, 56, by = 5)) +
   coord_cartesian(xlim = c(0,56), expand = c(0,0))+
@@ -1148,6 +1153,7 @@ FigS2a = summary_geno %>%
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
+FigS2a
 ggsave(
   here("figures", "figureS2a.png"),
   plot   = FigS2a,
@@ -1159,9 +1165,17 @@ ggsave(
 
 ```
 
-## Figure S2b Stats
+ 
+
+
+
+## Figure S2b - AUC
+
+### Stats 
 
 ```{r Figure S2b Stats}
+
+## Normality check
 
 ggplot(auc_individual_geno, aes(sample = AUC)) +
   stat_qq(color = "steelblue") +
@@ -1170,31 +1184,31 @@ ggplot(auc_individual_geno, aes(sample = AUC)) +
        x = "Theoretical Quantiles",
        y = "Sample Quantiles")
 
+
 ggplot(auc_individual_geno, aes(sample = AUC)) +
   stat_qq(color = "steelblue") +
   stat_qq_line(color = "red", linetype = "dashed") +
   facet_wrap(~Genotype, scales = "free_y") +
   labs(title = "Q-Q Plot by Genotype")
 
-shapiro.test(auc_individual_geno$AUC[auc_individual_geno$Genotype == "GR"])
 
-# p value for Shapiro Wilkes is 0..058 i.e. not-significant == consider data normally distributed.
 
-# Welch Two sample t test 
 
-genotest = t.test(AUC ~ Genotype, data = auc_individual_geno)
+kruskal_result_AUC_geno <- kruskal.test(AUC~ Genotype, data = auc_individual_geno )
 
-print(genotest)
+print(kruskal_result_AUC_geno)
 
 
 ```
-
-## Figure S2b - AUC
-
+### Figure 
 ```{r S2b - AUC}
+
+library(ggpubr)
+
 s2b = ggplot(auc_individual_geno, aes(x = Genotype, y = AUC, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  stat_kruskal_test(label.y = 70, hjust = 0.5, size = 6) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   coord_cartesian(ylim = c(0, 100), expand = c(0,1)) +
   labs(title = "",
@@ -1205,7 +1219,7 @@ s2b = ggplot(auc_individual_geno, aes(x = Genotype, y = AUC, fill = Genotype)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-
+s2b
 ggsave(
   here("figures", "figureS2b.png"),
   plot   = s2b,
@@ -1219,12 +1233,44 @@ ggsave(
 
 ## Figure S2c - ALL Onset Day
 
+### Stats
+
+```{r}
+## Normality check
+
+ggplot(onsetday_geno, aes(sample = Day_of_Onset)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
+
+
+ggplot(onsetday_geno, aes(sample = Day_of_Onset)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~Genotype, scales = "free_y") +
+  labs(title = "Q-Q Plot by Genotype")
+
+
+
+
+kruskal_result_onset_geno <- kruskal.test(Day_of_Onset~ Genotype, data = onsetday_geno )
+
+print(kruskal_result_onset_geno)
+
+
+```
+
+### Figure
+
 ```{r S2c - Onset Day}
 print(onset_summary)     #for grouped values
 
 s2c = ggplot(onsetday_geno, aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  stat_kruskal_test(label.y = 30, hjust = 0.5, size = 6) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   scale_y_continuous(limits = c(0, 60), expand = c(0,0.0005)) +
   labs(title = "",
@@ -1234,6 +1280,8 @@ s2c = ggplot(onsetday_geno, aes(x = Genotype, y = Day_of_Onset, fill = Genotype)
   theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
+
+s2c 
 
 ggsave(
   here("figures", "figureS2c.png"),
@@ -1245,10 +1293,10 @@ ggsave(
 )
 ```
 
-## Figure S2d - ALL Percent Onset
-
-```{r S2d - Percent Incidence}
-s2d = onset_sum_geno %>%
+## Figure S2d - GR/r Percent Incidence
+### Analysis 
+```{r}
+onset_sum_geno = onset_sum_geno %>%
   mutate(
     n_no_onset   = Total_n - n_onset,
     Pct_onset    = n_onset / Total_n * 100,
@@ -1259,8 +1307,18 @@ s2d = onset_sum_geno %>%
     names_to  = "Status",
     values_to = "Percentage"
   ) %>%
-  mutate(Status = factor(Status, levels = c("Pct_no_onset", "Pct_onset"))) %>%
-  ggplot(aes(x = Genotype, y = Percentage, fill = Status)) +
+  mutate(Status = factor(Status, levels = c("Pct_no_onset", "Pct_onset")))
+```
+
+### Stats
+
+```{r S2d Stats - Percent Incidence - Firths Method}
+#Both 100% onset
+```
+### Figure
+
+```{r S2d - Percent Incidence}
+s2d = ggplot(data = onset_sum_geno, aes(x = Genotype, y = Percentage, fill = Status)) +
   geom_bar(stat = "identity") +
   geom_text(
     aes(label = paste0(round(Percentage, 1), "%")),
@@ -1285,6 +1343,7 @@ s2d = onset_sum_geno %>%
   theme(axis.text.x = element_text(face = "bold"),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
+s2d
 #onsetday          #for individual values 
 #onset_summary     #for grouped values
 
@@ -1298,12 +1357,47 @@ ggsave(
 )
 ```
 
-## Figure S2e - ALL Peak Score
+
+
+## Figure S2e - GR/r Peak Score
+
+### S2e Stats
+```{r}
+
+## Normality check
+
+ggplot(peakday_geno, aes(sample = Peak_score)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
+
+
+ggplot(peakday_geno, aes(sample = Peak_score)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~Genotype, scales = "free_y") +
+  labs(title = "Q-Q Plot by Genotype")
+
+
+
+
+kruskal_result_peakscoregeno <- kruskal.test(Peak_score~ Genotype, data = peakday_geno)
+
+print(kruskal_result_peakscoregeno)
+
+
+#####################################################################
+```
+### Figure 
 
 ```{r S2e - Peak Scores}
+library(ggpubr)
 s2e = ggplot(peakday_geno, aes(x = Genotype, y = Peak_score, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  stat_kruskal_test(label.y = 3.5, hjust = 0.5, size = 6) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   scale_y_continuous(limits = c(0, 5), expand = c(0,0.0005)) +
   labs(title = "",
@@ -1313,7 +1407,7 @@ s2e = ggplot(peakday_geno, aes(x = Genotype, y = Peak_score, fill = Genotype)) +
   theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
-
+s2e
 ggsave(
   here("figures", "figureS2e.png"),
   plot   = s1e,
@@ -1325,11 +1419,42 @@ ggsave(
 ```
 
 ## Figure S2f - ALL Peak score Day (with non developers)
+### Stat
+```{r}
+
+## Normality check
+
+ggplot(peakday_geno, aes(sample = Peak_day)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
+
+
+ggplot(peakday_geno, aes(sample = Peak_day)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~Genotype, scales = "free_y") +
+  labs(title = "Q-Q Plot by Genotype")
+
+
+
+
+kruskal_result_peakdaygeno <- kruskal.test(Peak_day~ Genotype, data = peakday_geno)
+
+print(kruskal_result_peakdaygeno)
+
+
+#####################################################################
+```
+### Figure
 
 ```{r S2f - Peak Score (w nondevelopers)}
 s2f = ggplot(peakday_geno, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  stat_kruskal_test(label.y = 35, hjust = 0.5, size = 6) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   scale_y_continuous(limits = c(0, 60), breaks = seq(0, 100, by = 5), expand = c(0,0.0005)) +
   labs(title = "",
@@ -1339,7 +1464,7 @@ s2f = ggplot(peakday_geno, aes(x = Genotype, y = Peak_day, fill = Genotype)) +
   theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
-
+s2f
 ggsave(
   here("figures", "figureS2f.png"),
   plot   = s1f,
@@ -1390,6 +1515,7 @@ align = "hv",
  axis = "tblr"
 )
 
+S2_grid
 
 ggsave(here( "figures", "Supplement",
   "figureS2.png"),
@@ -1427,23 +1553,25 @@ ggplot(aes(x = as.numeric(Day), y = MeanScore, group = Genotype, color = Genotyp
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-
-```
-
-```{r}
 Fig1a
 ```
-
-
 
 ## Figure 1b - AUC Endothelial
 
 
 ```{r AUC data for Figure 1b - Endothelial contribution to EAE }
 
+cld_fig1b = cld_df %>%
+  filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco"))
+
+
 Fig1b = auc_individual %>%
   filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")) %>%
   ggplot(aes(x = Genotype, y = AUC, fill = Genotype)) + 
+  geom_text(data = cld_fig1b,
+            aes(x = Genotype, y = max_AUC + 10, label = Letter),
+            vjust = -0.5, 
+            size = 6) +
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
@@ -1457,26 +1585,27 @@ Fig1b = auc_individual %>%
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
 
-
-```
-
-```{r Print fig 1b}
 Fig1b
 ```
- 
-
-
 
 ## Figure 1c - Onset Day Endothelial 
 
 
 ```{r Onset Day for Figure 1c -  Endothelial contribution to EAE}
+cld_fig1c = cld_df_onset %>%
+  filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")) %>%
+  left_join(onset_summary, by = "Genotype")
+
 
 Fig1c = onsetday %>% 
   filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")) %>%
   ggplot(aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_text(data = cld_fig1c,
+            aes(x = Genotype, y = 55, label = Letter),
+            vjust = -0.5, 
+            size = 6) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   scale_y_continuous(limits = c(0, 60), expand = c(0,0.0005)) +
   labs(title = "",
@@ -1487,12 +1616,17 @@ Fig1c = onsetday %>%
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
+Fig1c
+
 ```
 
 
 ## Figure 1d - Percent Incidence Endothelial 
 
 ```{r Percent Incidence Figure 1d -  Endothelial contribution to EAE}
+cld_df_incidence_endo = cld_df_incidence %>%
+  filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco"))
+
 
 Fig1d = onset_summary %>%
   filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")) %>%
@@ -1519,7 +1653,7 @@ Fig1d = onset_summary %>%
     labels = c("Did not develop EAE", "Developed EAE")
   ) +
   scale_y_continuous(
-    limits = c(0, 100),
+    limits = c(0, 110),
     labels = scales::percent_format(scale = 1), 
     expand = c(0,0.0005)
   ) +
@@ -1533,17 +1667,26 @@ Fig1d = onset_summary %>%
   scale_color_manual(values = genotype_colors, labels = genotype_labels) + 
   scale_x_discrete(labels = genotype_labels)
 
+Fig1d   
 ```
 
 ## Figure 1e - Peak Score Endothelial 
 
 ```{r}
+cld_ps_Fig1e = cld_df_ps %>%
+  filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco"))
+
 Fig1e = peakday %>%
   filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")) %>%
   ggplot(aes(x = Genotype, y = Peak_score, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
+  geom_text(data = cld_ps_Fig1e, aes(x = Genotype, y   = max_score + 0.5,  
+                label = trimws(Letter)),    # trimws removes extra spaces
+            inherit.aes  = FALSE,
+            size     = 5, 
+            fontface = "bold") +
   scale_y_continuous(limits = c(0, 5), expand = c(0,0.0005)) +
   labs(title = "",
        x = "Genotype",
@@ -1553,7 +1696,7 @@ Fig1e = peakday %>%
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-
+Fig1e
 ```
 
 ## Figure 1F - ALL Peak score Day (with non developers)
@@ -1567,10 +1710,18 @@ filtpeakday_endo <- onsetday %>%
     by = "AnimalID"
   )
 
+cld_fig1f = cld_df_pd %>%
+  filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco"))
+
 Fig1f = ggplot(filtpeakday_endo, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
+  geom_text(data = cld_fig1f, aes(x = Genotype, y   = max_day + 3,  
+                label = trimws(Letter)),    # trimws removes extra spaces
+            inherit.aes  = FALSE,
+            size     = 5, 
+            fontface = "bold") +
   scale_y_continuous(limits = c(0, 60), breaks = seq(0, 100, by = 5), expand = c(0,0.005)) +
   labs(title = "",
        x = "Genotype",
@@ -1580,6 +1731,7 @@ Fig1f = ggplot(filtpeakday_endo, aes(x = Genotype, y = Peak_day, fill = Genotype
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
+Fig1f
 ```
 ## Figure 1F.1 - Peak score Day (without non developers)
 ```{r peak score without non-developers}
@@ -1604,6 +1756,7 @@ Fig1f1 = ggplot(filtpeakday_endo_filt, aes(x = Genotype, y = Peak_day, fill = Ge
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
+Fig1f
 ```
 
 
@@ -1693,18 +1846,25 @@ Fig2a = summary_df %>%
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-
+Fig2a
 ```
 
 ## Figure 2b - AUC non-Endothelial
 
 
 ```{r AUC data for Figure 2b - non-Endothelial contribution to EAE }
+cld_fig2b = cld_df %>%
+  filter(Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD"))
+
 
 Fig2b = auc_individual %>%
   filter(Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD")) %>%
   ggplot(aes(x = Genotype, y = AUC, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
+  geom_text(data = cld_fig2b,
+            aes(x = Genotype, y = max_AUC + 10, label = Letter),
+            vjust = -0.5, 
+            size = 6) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   coord_cartesian(ylim = c(-0.5, 200), expand = c(0,1)) +
@@ -1716,7 +1876,7 @@ Fig2b = auc_individual %>%
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-
+Fig2b
 
 ```
 
@@ -1724,12 +1884,19 @@ Fig2b = auc_individual %>%
 
 
 ```{r Onset Day for Figure 2c -  Endothelial contribution to EAE}
+cld_fig2c = cld_df_onset %>%
+  filter(Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD")) %>%
+  left_join(onset_summary, by = "Genotype")
 
 Fig2c = onsetday %>% 
   filter(Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD")) %>%
   ggplot(aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_text(data = cld_fig2c,
+            aes(x = Genotype, y = meanDOO + 1.75*SEM_DOO, label = Letter),
+            vjust = -0.5, 
+            size = 6) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   scale_y_continuous(limits = c(0, 60), expand = c(0,0.0005)) +
   labs(title = "",
@@ -1793,11 +1960,19 @@ Fig2d
 ## Figure 2e - Peak Score Endothelial 
 
 ```{r}
+cld_ps_Fig2e = cld_df_ps %>%
+  filter(Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD"))
+
 Fig2e = peakday %>%
   filter(Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD")) %>%
   ggplot(aes(x = Genotype, y = Peak_score, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_text(data = cld_ps_Fig2e, aes(x = Genotype, y   = max_score + 0.5,  
+                label = trimws(Letter)),    # trimws removes extra spaces
+            inherit.aes  = FALSE,
+            size     = 5, 
+            fontface = "bold") +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   scale_y_continuous(limits = c(0, 5), expand = c(0,0.0005)) +
   labs(title = "",
@@ -1813,6 +1988,10 @@ Fig2e
 
 ## Figure 2f - ALL Peak score Day (with non developers)
 ```{r Fig2F}
+
+cld_fig2f = cld_df_pd %>%
+  filter(Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD"))
+
 # Filter out any animals that never develop (i.e. peak score of Day1)
 filtpeakday_leuko <- onsetday %>%
   filter(Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD")) %>%
@@ -1825,6 +2004,11 @@ filtpeakday_leuko <- onsetday %>%
 Fig2f = ggplot(filtpeakday_leuko, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_text(data = cld_fig2f, aes(x = Genotype, y   = max_day + 3,  
+                label = trimws(Letter)),    # trimws removes extra spaces
+            inherit.aes  = FALSE,
+            size     = 5, 
+            fontface = "bold") +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   scale_y_continuous(limits = c(0, 60), breaks = seq(0, 100, by = 5), expand = c(0,0.005)) +
   labs(title = "",
@@ -1835,6 +2019,7 @@ Fig2f = ggplot(filtpeakday_leuko, aes(x = Genotype, y = Peak_day, fill = Genotyp
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
+Fig2f
 ```
 ## Figure 2f.1 - Peak score Day (without non developers)
 ```{r peak score without non-developers}
@@ -1883,9 +2068,9 @@ Fig2_grid <- plot_grid(
   #S1b
   Fig2b + theme(legend.position = "inside", 
                 legend.position.inside = c(0.55, 0.90),
-                legend.text = element_text(size = 12),   # legend group labels
+                legend.text = element_text(size = 9.8),   # legend group labels
                 legend.title = element_text(size = 12),
-                legend.key.size = unit(0.8, "cm"), 
+                legend.key.size = unit(0.49, "cm"), 
                 axis.text.y = element_text(size = 12), 
                 axis.title.y = element_text(size = 14)) + guides(fill = guide_legend(ncol = 4)) , 
   Fig2c + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
@@ -1959,7 +2144,8 @@ long_df_prolif_scores <- df_prolif_scores %>%
   ) %>%
   mutate(
     Day = as.numeric(str_remove(Day, "Day"))  # Convert "Day0" → 0, "Day1" → 1, etc.
-  )
+  ) %>%
+  filter(Genotype %in% c("GR", "rr", "Tie", "CD")) 
 
 
 #Summarize the data of clinical scores by Genotype
@@ -1982,7 +2168,7 @@ Fig3a = summary_prolifscores %>%
                 width = 4, position = position_dodge(width = 0.3), linewidth = 0.5) +
   geom_point(position = position_dodge(width = 0.3)) +
   ylim(-0.05, 4) +
-  scale_x_continuous(breaks = seq(0, 20, by = 2)) +
+  scale_x_continuous(breaks = seq(0, 19, by = 2)) +
   coord_cartesian(xlim = c(-0.5,20), expand = c(0,1))+
   labs( x = "Day",
         y = "Clinical Score") +
@@ -1991,12 +2177,14 @@ Fig3a = summary_prolifscores %>%
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-
+Fig3a
 ```
 
 ## Figure 3b - AUC prolif
 
-```{r AUC data for Figure 3b }
+### Stats
+```{r}
+
 
 # Calculates AUC for each animals (use for plotting)
 auc_prolif = long_df_prolif_scores %>%
@@ -2005,6 +2193,11 @@ auc_prolif = long_df_prolif_scores %>%
   summarize(AUC = auc(x = as.numeric(Day), y = as.numeric(Score), type = "linear"),
                      .groups = "drop")
 
+
+maxAUCprolif = auc_prolif %>%
+  group_by(Genotype)%>%
+  summarise(max_AUC = max(AUC)) %>%
+  as_tibble()
 
 # Creates means, SD, and SEM for AUC by Genotype
 
@@ -2017,12 +2210,69 @@ auc_prolif_all = auc_prolif %>%
     
     .groups = "drop")
                      
+## Normality check
+
+ggplot(auc_prolif, aes(sample = AUC)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
+
+
+ggplot(auc_prolif, aes(sample = AUC)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~Genotype, scales = "free_y") +
+  labs(title = "Q-Q Plot by Genotype")
+
+
+# Kruskal Wallis Test
+
+library(dunn.test)
+library(multcompView)
+
+# Run Dunn's test
+AUCprolifdunn_result <- dunn.test(
+  x      = auc_prolif$AUC,
+  g      = auc_prolif$Genotype,
+  method = "bh",
+  alph   = 0.05,
+  list   = TRUE
+)
+
+# Extract p-values and name them correctly for multcompView
+# multcompView needs names in format "Group1-Group2"
+pvals_aucprolif <- AUCprolifdunn_result$P.adjusted
+names(pvals_aucprolif) <- gsub(" - ", "-", AUCprolifdunn_result$comparisons)
+
+# Generate compact letter display
+prolif_AUC_cld <- multcompLetters(pvals_aucprolif, threshold = 0.05)
+print(prolif_AUC_cld)
+
+# Convert to dataframe for plotting
+cld_AUCprolif <- data.frame(
+  Genotype = names(prolif_AUC_cld$Letters),
+  Letter   = prolif_AUC_cld$Letters
+)
+
+cld_AUCprolif = cld_AUCprolif %>%
+  left_join(maxAUCprolif, by = "Genotype") %>%
+  filter(Genotype %in% c("GR", "rr", "Tie", "CD"))
+  
+```
+
+```{r AUC data for Figure 3b }
 
 Fig3b = auc_prolif %>%
   filter(Genotype %in% c("GR", "rr", "Tie", "CD")) %>%
   ggplot(aes(x = Genotype, y = AUC, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_text(data = cld_AUCprolif,
+            aes(x = Genotype, y = max_AUC +2, label = Letter),
+            vjust = -0.5, 
+            size = 6) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   coord_cartesian(ylim = c(0, 30), expand = c(0,1)) +
   labs(title = "",
@@ -2033,6 +2283,7 @@ Fig3b = auc_prolif %>%
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
+Fig3b
 ```
 
 
@@ -2061,7 +2312,55 @@ SPL_prolif = SPL_prolif %>%
 
 
 SPL_prolif$Genotype = factor(SPL_prolif$Genotype, levels = c("WT", "GR", "rr","Tie2flox", "Tie", "Slco", "Lysm" ,"CXC", "Vglut", "CamK", "CD", "Slco-CD"))
+##################Stats########################################
+## Normality check
 
+ggplot(SPL_prolif, aes(sample = value)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
+
+
+ggplot(SPL_prolif, aes(sample = value)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~treatment, scales = "free_y") +
+  labs(title = "Q-Q Plot by Treatment")
+
+################# Generalized linear Model #############
+
+#Test whether Cohort is better suited as a fixed or random effect
+SPLProlifnull = glm(value ~ 1, SPL_prolif, family = gaussian(link = "identity")) #Model considering Cohort as random effect
+SPLProlifmod = glm(value ~ Genotype * treatment , SPL_prolif, family = gaussian(link = "identity")) #Model considering Cohort as random effect
+
+anova(SPLProlifnull, SPLProlifmod)
+
+###Note: Model as random effect is better
+
+summary(SPLProlifmod)
+
+library(emmeans)
+library(multcomp)
+# Works with both lm and lmer
+#emmeans(aucmod,   pairwise ~ Genotype)
+
+SPLProlif_lm = emmeans(SPLProlifmod, pairwise ~ treatment * Genotype,adjust = "Tukey")
+
+print(SPLProlif_lm)
+
+# Generate CLD directly from emmeans object
+cld_splprolif <- cld(SPLProlif_lm$emmeans,
+                     adjust   = "sidak",
+                     Letters  = letters,
+                     alpha    = 0.05,
+                     reversed = TRUE)   # 'a' = highest mean
+
+cld_splprolif$.group = trimws(cld_splprolif$.group)
+
+
+#########################################################
 
 Fig3c = SPL_prolif %>%
   filter(Genotype %in% c("GR", "rr", "Tie", "CD")) %>%
@@ -2070,6 +2369,10 @@ Fig3c = SPL_prolif %>%
                position = position_dodge(width = 0.9)) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3, color = "black", size = 1,
                position = position_dodge(width = 0.9)) +
+  geom_text(data = cld_splprolif,
+            aes(x = Genotype, y = upper.CL + 2*(2^SE), label =.group),
+            vjust = -0.5, 
+            size = 6, position = position_dodge(width = 0.9)) +
   geom_jitter(position = position_jitterdodge(jitter.width = 0.2, dodge.width = 0.9), size = 2) + 
   coord_cartesian(ylim = c(0, 10), expand = c(0, 0)) +
   labs(x = "Genotype", y = "Spleen Stimulation Index") +
@@ -2080,6 +2383,8 @@ Fig3c = SPL_prolif %>%
         axis.line = element_line(linewidth = 1)) + 
   scale_x_discrete(labels = genotype_labels)
 
+
+Fig3c
 ```
 
 ## Figure 3b - ALL Proliferation CNS
@@ -2110,6 +2415,9 @@ CNS_prolif = CNS_prolif %>%
 
 CNS_prolif$Genotype = factor(CNS_prolif$Genotype, levels = c("WT", "GR", "rr","Tie2flox", "Tie", "Slco", "Lysm" ,"CXC", "Vglut", "CamK", "CD", "Slco-CD"))
 
+CNS_prolif = CNS_prolif %>%
+  mutate(treatment = factor(treatment, levels = c("media", "25ug/ml MOG")))
+
 
 Fig3d = CNS_prolif %>%
   filter(Genotype %in% c("GR", "rr", "Tie", "CD")) %>%
@@ -2127,6 +2435,8 @@ Fig3d = CNS_prolif %>%
         axis.title.y = element_text(face = "bold"),
         axis.line = element_line(linewidth = 1)) + 
   scale_x_discrete(labels = genotype_labels)
+
+Fig3d
 ```
 
 ## Fig3 Cowplot
