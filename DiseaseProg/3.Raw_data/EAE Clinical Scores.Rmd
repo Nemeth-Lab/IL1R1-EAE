@@ -71,7 +71,7 @@ df = df %>%
 
 weights = weights %>% 
   select(!"Day56")
-m
+
 #Filter incomplete genotypes that lack sample size
 df = df %>% 
   filter(!Genotype %in% c("GFAP", "CXCflox", "Vglutflox", "Slcoflox") )
@@ -818,8 +818,6 @@ ggplot(peakday, aes(sample = Peak_day)) +
   stat_qq_line(color = "red", linetype = "dashed") +
   facet_wrap(~Genotype, scales = "free_y") +
   labs(title = "Q-Q Plot by Genotype")
-
-
 
 
 kruskal_result_peakday <- kruskal.test(Peak_day~ Genotype, data = peakday)
@@ -2261,7 +2259,7 @@ cld_AUCprolif = cld_AUCprolif %>%
   filter(Genotype %in% c("GR", "rr", "Tie", "CD"))
   
 ```
-
+### Figure
 ```{r AUC data for Figure 3b }
 
 Fig3b = auc_prolif %>%
@@ -2287,7 +2285,7 @@ Fig3b
 ```
 
 
-## Figure 3b - Stimulation Index Spleen
+## Figure 3c - Stimulation Index Spleen
 ```{r}
 SPL_prolif = read.csv("SPL_StimIndex EAE_MOG 25.csv") %>%
   rename("treatment" = "X"  ) %>% 
@@ -2312,6 +2310,9 @@ SPL_prolif = SPL_prolif %>%
 
 
 SPL_prolif$Genotype = factor(SPL_prolif$Genotype, levels = c("WT", "GR", "rr","Tie2flox", "Tie", "Slco", "Lysm" ,"CXC", "Vglut", "CamK", "CD", "Slco-CD"))
+```
+### Stats
+```{r}
 ##################Stats########################################
 ## Normality check
 
@@ -2329,39 +2330,82 @@ ggplot(SPL_prolif, aes(sample = value)) +
   facet_wrap(~treatment, scales = "free_y") +
   labs(title = "Q-Q Plot by Treatment")
 
-################# Generalized linear Model #############
+shapiro.test(SPL_prolif$value)
 
-#Test whether Cohort is better suited as a fixed or random effect
-SPLProlifnull = glm(value ~ 1, SPL_prolif, family = gaussian(link = "identity")) #Model considering Cohort as random effect
-SPLProlifmod = glm(value ~ Genotype * treatment , SPL_prolif, family = gaussian(link = "identity")) #Model considering Cohort as random effect
+##########Aligned Rank Transform###############################################
+## for conducting nonparametric analyses of variance on factorial models######
 
-anova(SPLProlifnull, SPLProlifmod)
-
-###Note: Model as random effect is better
-
-summary(SPLProlifmod)
-
+library(ARTool)
 library(emmeans)
 library(multcomp)
-# Works with both lm and lmer
-#emmeans(aucmod,   pairwise ~ Genotype)
+library(multcompView)
 
-SPLProlif_lm = emmeans(SPLProlifmod, pairwise ~ treatment * Genotype,adjust = "Tukey")
+# ── 1. Fit the ART model ──────────────────────────────────────────────────────
+model_SPL <- art(value ~ Genotype * treatment, data = SPL_prolif)
 
-print(SPLProlif_lm)
+# Check the model - non-parametric F values should have ~0 for aligned responses
+summary(model_SPL)
 
-# Generate CLD directly from emmeans object
-cld_splprolif <- cld(SPLProlif_lm$emmeans,
-                     adjust   = "sidak",
-                     Letters  = letters,
-                     alpha    = 0.05,
-                     reversed = TRUE)   # 'a' = highest mean
-
-cld_splprolif$.group = trimws(cld_splprolif$.group)
+# ── 2. ANOVA table ────────────────────────────────────────────────────────────
+anova(model_SPL)
 
 
-#########################################################
+# ── 3. Post-hoc contrasts on the interaction ──────────────────────────────────
 
+ph_SPL <- art.con(model_SPL, 
+                  formula = "Genotype:treatment",
+                  adjust = "bonferroni")
+
+summary(ph_SPL)
+
+# ── 4. Convert to CLD ─────────────────────────────────────────────────────────
+
+# Extract the p-values into a named vector for multcompLetters
+ph_SPLdf <- as.data.frame(summary(ph_SPL))
+
+# Create a named p-value vector: names must be "GroupA-GroupB" format
+pvec <- ph_SPLdf$p.value
+names(pvec) <- paste(ph_SPLdf$contrast, collapse = NULL)
+
+# multcompLetters needs names in "A-B" format — check they look right
+head(names(pvec))
+
+# Clean parentheses first
+names(pvec) <- gsub("[()]", "", names(pvec))
+names(pvec) <- gsub(" - ", "-", names(pvec))
+head(names(pvec))
+
+
+# Generate letters
+cld_raw_SPL <- multcompLetters(pvec, threshold = 0.05)
+
+# ── 5. Tidy into a dataframe ──────────────────────────────────────────────────
+cld_Fig3c <- data.frame(
+  TreatmentGenotype = names(cld_raw_SPL$Letters),
+  Letter            = cld_raw_SPL$Letters
+) %>%
+  mutate(
+    Genotype  = sub(",.*", "", TreatmentGenotype),         # before first comma → "CD"
+    treatment = sub("^[^,]*,", "", TreatmentGenotype)      # after first comma  → "25ug/ml MOG"
+  )
+
+## find y values for CLD
+SPL_prolif_max = SPL_prolif %>%
+  group_by(Genotype, treatment) %>%
+  summarise(
+    y_pos = max(value, na.rm = TRUE) + 0.3,
+    .groups = "drop"        # explicitly drop all grouping
+  )
+
+cld_Fig3c = cld_Fig3c %>% 
+  left_join(SPL_prolif_max, by = c("Genotype", "treatment")) %>%
+  mutate(treatment = factor(treatment, levels = levels(factor(SPL_prolif$treatment))))
+
+
+print(cld_Fig3c)
+``` 
+### Figure
+```{r}
 Fig3c = SPL_prolif %>%
   filter(Genotype %in% c("GR", "rr", "Tie", "CD")) %>%
   ggplot(aes(x = Genotype, y = value, fill = treatment)) + 
@@ -2369,10 +2413,13 @@ Fig3c = SPL_prolif %>%
                position = position_dodge(width = 0.9)) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3, color = "black", size = 1,
                position = position_dodge(width = 0.9)) +
-  geom_text(data = cld_splprolif,
-            aes(x = Genotype, y = upper.CL + 2*(2^SE), label =.group),
-            vjust = -0.5, 
-            size = 6, position = position_dodge(width = 0.9)) +
+  geom_text(
+    data = cld_Fig3c,
+    aes(x = Genotype, y = y_pos +0.25, label = Letter, group = treatment),
+    position = position_dodge(width = 0.9),
+    size = 6,
+    fontface = "bold"
+  ) +
   geom_jitter(position = position_jitterdodge(jitter.width = 0.2, dodge.width = 0.9), size = 2) + 
   coord_cartesian(ylim = c(0, 10), expand = c(0, 0)) +
   labs(x = "Genotype", y = "Spleen Stimulation Index") +
@@ -2387,10 +2434,9 @@ Fig3c = SPL_prolif %>%
 Fig3c
 ```
 
-## Figure 3b - ALL Proliferation CNS
-```{r Proliferation CNS}
-
-
+## Figure 3d - ALL Proliferation CNS
+### Data tidying
+```{r}
 CNS_prolif = read.csv("CNS_StimIndex_25MOG.csv") %>%
   rename("treatment" = "X"  ) %>% 
   pivot_longer(cols = -treatment,
@@ -2417,17 +2463,128 @@ CNS_prolif$Genotype = factor(CNS_prolif$Genotype, levels = c("WT", "GR", "rr","T
 
 CNS_prolif = CNS_prolif %>%
   mutate(treatment = factor(treatment, levels = c("media", "25ug/ml MOG")))
+```
 
+###Stats
+```{r}
+##################Stats########################################
+## Normality check
+
+ggplot(CNS_prolif, aes(sample = value)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
+
+
+ggplot(CNS_prolif, aes(sample = value)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~treatment, scales = "free_y") +
+  labs(title = "Q-Q Plot by Treatment")
+
+
+# Data by treatment is NOT normally distributed 
+
+################################# 
+
+##########Aligned Rank Transform###############################################
+
+
+library(ARTool)
+library(emmeans)
+library(multcomp)
+library(multcompView)
+
+# ── 1. Fit the ART model ──────────────────────────────────────────────────────
+model_CNS <- art(value ~ Genotype * treatment, data = CNS_prolif)
+
+# Check the model - non-parametric F values should have ~0 for aligned responses
+summary(model_CNS)
+
+# ── 2. ANOVA table ────────────────────────────────────────────────────────────
+anova(model_CNS)
+
+
+# ── 3. Post-hoc contrasts on the interaction ──────────────────────────────────
+
+ph_CNS <- art.con(model_CNS, 
+                  formula = "Genotype:treatment",
+                  adjust = "bonferroni")
+
+summary(ph_CNS)
+
+# ── 4. Convert to CLD ─────────────────────────────────────────────────────────
+
+# Extract the p-values into a named vector for multcompLetters
+ph_CNSdf <- as.data.frame(summary(ph_CNS))
+
+# Create a named p-value vector: names must be "GroupA-GroupB" format
+pvec_CNS <- ph_CNSdf$p.value
+names(pvec_CNS) <- ph_CNSdf$contrast
+
+# All cleaning in sequence, always referencing pvec_CNS
+names(pvec_CNS) <- gsub("[()]", "", names(pvec_CNS))
+names(pvec_CNS) <- gsub("([A-Za-z0-9]+),", "\\1.", names(pvec_CNS))
+names(pvec_CNS) <- gsub(" - ", "-", names(pvec_CNS))
+
+# Check
+head(names(pvec_CNS))
+# Should look like: "CD.25ug/ml MOG-CD.media"
+
+
+
+# Generate letters
+cld_raw_CNS <- multcompLetters(pvec_CNS, threshold = 0.05)
+
+# ── 5. Tidy into a dataframe ──────────────────────────────────────────────────
+cld_Fig3d <- data.frame(
+  TreatmentGenotype = names(cld_raw_CNS$Letters),
+  Letter            = cld_raw_CNS$Letters
+) %>%
+  mutate(
+    Genotype  = sub("\\..*", "", TreatmentGenotype),        # before first dot → "CD"
+    treatment = sub("^[^.]*\\.", "", TreatmentGenotype)     # after first dot  → "25ug/ml MOG"
+  )
+
+## find y values for CLD
+CNS_prolif_max = CNS_prolif %>%
+  group_by(Genotype, treatment) %>%
+  summarise(
+    y_pos = max(value, na.rm = TRUE),
+    .groups = "drop"        # explicitly drop all grouping
+  )
+
+cld_Fig3d = cld_Fig3d %>% 
+  left_join(CNS_prolif_max, by = c("Genotype", "treatment")) %>%
+  mutate(treatment = factor(treatment, levels = levels(factor(CNS_prolif$treatment))))
+
+print(cld_Fig3d)
+```
+
+
+### Figure
+
+```{r Proliferation CNS}
 
 Fig3d = CNS_prolif %>%
-  filter(Genotype %in% c("GR", "rr", "Tie", "CD")) %>%
+  filter(Genotype %in% c("GR", "rr", "Tie", "CD"), 
+         treatment %in% c("media", "25ug/ml MOG")) %>%
   ggplot(aes(x = Genotype, y = value, fill = treatment)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85,
                position = position_dodge(width = 0.9)) +
-  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3, color = "black", size = 1,
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3, color = "black", linewidth = 1,
                position = position_dodge(width = 0.9)) +
   geom_jitter(position = position_jitterdodge(jitter.width = 0.2, dodge.width = 0.9), size = 2) + 
-  coord_cartesian(ylim = c(0, 10), expand = c(0, 0)) +
+  geom_text(
+    data = cld_Fig3d,
+    aes(x = Genotype, y = y_pos +0.5, label = Letter, group = treatment),
+    position = position_dodge(width = 0.9),
+    size = 5,
+    fontface = "bold"
+  ) +
+  coord_cartesian(ylim = c(0, 11), expand = c(0, 0)) +
   labs(x = "Genotype", y = "CNS Stimulation Index") +
   theme_classic() +
   theme(axis.text.x = element_text(size = 12, face = "bold", angle = 30, hjust = 1),
@@ -2601,28 +2758,60 @@ Fig4a
 ```
 
 ## Fig4b - AUC
-
+### Stats
 ```{r Fig 4b Stats}
 
+#Remove "-" for statistics
+DC_auc_individual1 = DC_auc_individual %>%
+  mutate( Genotype = str_remove(Genotype, "-"))
+
 ## Run Kruskal Wallis as confirmatory step: 
-auckrusk = kruskal.test(AUC ~ Genotype, data = DC_auc_individual) ##Kruskal Wallis test for non-normal data
+
+DCauckrusk = kruskal.test(AUC ~ Genotype, data = DC_auc_individual1) ##Kruskal Wallis test for non-normal data
 
 library(dunn.test)
 
 
 #  Post-hoc Dunn's test with Benjamini-Hochberg correction
-dunn_result <- dunn.test(
-  x    = DC_auc_individual$AUC,
-  g    = DC_auc_individual$Genotype,
+dunn_resultDC <- dunn.test(
+  x    = DC_auc_individual1$AUC,
+  g    = DC_auc_individual1$Genotype,
   method = "bh",      # Benjamini-Hochberg; use "bonferroni" if you prefer
   alph = 0.05,
   list = TRUE
 )
 
-dunn_result = dunn_result %>% 
+dunn_resultDC = dunn_resultDC %>% 
   as.data.frame()
-```
 
+
+
+# Extract p-values and name them correctly for multcompView
+# multcompView needs names in format "Group1-Group2"
+pvals_DCAUC <- dunn_resultDC$P.adjusted
+names(pvals_DCAUC) <- gsub(" - ", "-", dunn_resultDC$comparisons)
+
+# Generate compact letter display
+letters_DC <- multcompLetters(pvals_DCAUC, threshold = 0.05)
+print(letters_DC)
+
+# Convert to dataframe for plotting
+cld_DC <- data.frame(
+  Genotype = names(letters_DC$Letters),
+  Letter   = letters_DC$Letters
+)
+
+DC_auc_individual1_letter = DC_auc_individual1 %>%
+ group_by(Genotype)%>%
+  summarise(max_AUC = max(AUC))
+
+
+cld_DC = cld_DC %>%
+   left_join(DC_auc_individual1_letter, by = "Genotype")  %>%
+   mutate(Genotype = recode(Genotype, "SlcoCD" = "Slco-CD"))
+
+```
+### Figure
 ```{r Fig4b - AUC Double-Cre}
 
 Fig4b = DC_auc_individual %>%
@@ -2632,6 +2821,11 @@ Fig4b = DC_auc_individual %>%
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   coord_cartesian(ylim = c(0, 200), expand = c(0,1)) +
+  geom_text(data = cld_DC, 
+            aes(x = Genotype, y = max_AUC + 10, label = Letter),
+    position = position_dodge(width = 0.9),
+    size = 5,
+    fontface = "bold")+
   labs(title = "",
        x = "Genotype",
        y = "AUC") +
@@ -2639,12 +2833,69 @@ Fig4b = DC_auc_individual %>%
   theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
-
+Fig4b
 
 ```
 
 ## Fig4c - Onset Day
 
+### Stats
+
+```{r}
+
+#Remove "-" for statistics
+DConsetday1 = DConsetday %>%
+  mutate( Genotype = str_remove(Genotype, "-"))
+
+
+## Run Kruskal Wallis as confirmatory step: 
+
+DCOnsetkrusk = kruskal.test(Day_of_Onset~ Genotype, data = DConsetday1 ) ##Kruskal Wallis test for non-normal data
+
+library(dunn.test)
+
+
+#  Post-hoc Dunn's test with Benjamini-Hochberg correction
+dunn_resultDCONSET <- dunn.test(
+  x    = DConsetday1$Day_of_Onset,
+  g    = DConsetday1$Genotype,
+  method = "bh",      # Benjamini-Hochberg; use "bonferroni" if you prefer
+  alph = 0.05,
+  list = TRUE
+)
+
+dunn_resultDCONSET = dunn_resultDCONSET %>% 
+  as.data.frame()
+
+
+
+# Extract p-values and name them correctly for multcompView
+# multcompView needs names in format "Group1-Group2"
+pvals_DCONSET <- dunn_resultDCONSET$P.adjusted
+names(pvals_DCONSET) <- gsub(" - ", "-", dunn_resultDCONSET$comparisons)
+
+# Generate compact letter display
+letters_DCONSET <- multcompLetters(pvals_DCONSET, threshold = 0.05)
+print(letters_DCONSET)
+
+# Convert to dataframe for plotting
+cld_DCONSET <- data.frame(
+  Genotype = names(letters_DCONSET$Letters),
+  Letter   = letters_DCONSET$Letters
+)
+
+DConsetday1_MAXONSET = DConsetday1 %>%
+ group_by(Genotype)%>%
+  summarise(max_Onset = max(Day_of_Onset))
+
+
+cld_DCONSET = cld_DCONSET %>%
+   left_join(DConsetday1_MAXONSET, by = "Genotype")  %>%
+   mutate(Genotype = recode(Genotype, "SlcoCD" = "Slco-CD"))
+
+```
+
+### Figure 
 ```{r Fig4c Onset Day}
 Fig4c = DConsetday %>% 
   filter(Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
@@ -2653,6 +2904,11 @@ Fig4c = DConsetday %>%
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   scale_y_continuous(limits = c(0, 60), expand = c(0,0.0005)) +
+  geom_text(data = cld_DCONSET, 
+            aes(x = Genotype, y = max_Onset + 3, label = Letter),
+    position = position_dodge(width = 0.9),
+    size = 5,
+    fontface = "bold")+
   labs(title = "",
        x = "Genotype",
        y = "Day of Disease Onset (Score >1)") +
@@ -2660,8 +2916,50 @@ Fig4c = DConsetday %>%
   theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
+
+Fig4c
 ```
 ## Fig 4d - Percent Incidence
+### Stats
+```{r}
+#Firth's Penalized logistic regression - since there is separation with rr and other genotypes being 0%.
+
+# When one genotype has 0% or 100% onset, regular logistic regression can't estimate coefficients (they go to ±infinity). Firth's penalized likelihood fixes this.
+
+library(logistf)
+library(multcomp)
+library(multcompView)
+
+model_fullDC <- logistf(ifOnset ~ Genotype , data = DConsetday)
+
+model_nullDC <- logistf(ifOnset ~ 1, data = DConsetday)
+
+# Likelihood ratio test
+anova(model_nullDC, model_fullDC)
+
+incidencestatsDC = emmeans(model_fullDC, pairwise ~ Genotype, adjust = "tukey", type = "response")
+
+incidencestatsDC
+
+
+cld_incidenceDC <- cld(incidencestatsDC$emmeans, 
+                  adjust   = "tukey",
+                  Letters  = letters,
+                  alpha    = 0.05,
+                  reversed = TRUE)  # reversed=TRUE so 'a' = highest mean
+
+print(cld_incidenceDC)
+
+# cld() output is already a clean dataframe — no manual extraction needed
+cld_df_incidenceDC <- as.data.frame(cld_incidenceDC)
+
+# Clean up the letter column (removes spaces multcomp sometimes adds)
+cld_df_incidenceDC$.group <- trimws(cld_df_incidenceDC$.group)
+
+
+```
+
+### Figures
 ```{r}
 Fig4d = DConset_summary %>%
   filter(Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
@@ -2683,12 +2981,18 @@ Fig4d = DConset_summary %>%
     position = position_stack(vjust = 0.75),
     size = 2, fontface = "bold", color = "white"
   ) +
+  geom_text(data = cld_df_incidenceDC, 
+            aes(x = Genotype, y = 105, label = .group),
+    position = position_dodge(width = 0.9),
+    size = 5,
+    fontface = "bold", 
+    inherit.aes = FALSE)+
   scale_fill_manual(
     values = c("Pct_no_onset" = "grey", "Pct_onset" = "red"),
     labels = c("Did not develop EAE", "Developed EAE")
   ) +
   scale_y_continuous(
-    limits = c(0, 100),
+    limits = c(0, 110),
     labels = scales::percent_format(scale = 1), 
     expand = c(0,0.0005)
   ) +
@@ -2707,14 +3011,90 @@ Fig4d
 ```
 
 ## Fig 4e - Peak Disease Score
-```{r}
+
+### Stats
+```{r Peak Disease Score}
+#Remove "-" for statistics
+DCpeakday1 = DCpeakday %>%
+  mutate( Genotype = str_remove(Genotype, "-"))
+## Normality check
+
+ggplot(DCpeakday, aes(sample = Peak_score)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
+
+
+ggplot(DCpeakday, aes(sample = Peak_score)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~Genotype, scales = "free_y") +
+  labs(title = "Q-Q Plot by Genotype")
+
+
+kruskal_result_peakscoreDC <- kruskal.test(Peak_score~ Genotype, data = DCpeakday1)
+
+print(kruskal_result_peakscoreDC)
+
+# Dunn's Test for pairwise comparisons
+Peakscoredunn_resultDC <- dunn.test(
+  x    = DCpeakday1$Peak_score,
+  g    = DCpeakday1$Genotype,
+  method = "bh",      # Benjamini-Hochberg
+  alph = 0.05,
+  list = TRUE
+)
+
+
+# Extract p-values and name them correctly for multcompView
+# multcompView needs names in format "Group1-Group2"
+pvals_psDC <- Peakscoredunn_resultDC$P.adjusted
+names(pvals_psDC) <- gsub(" - ", "-", Peakscoredunn_resultDC$comparisons)
+
+# Generate compact letter display
+letters_cld_psDC <- multcompLetters(pvals_psDC, threshold = 0.05)
+print(letters_cld_psDC)
+
+# Convert to dataframe for plotting
+cld_df_psDC <- data.frame(
+  Genotype = names(letters_cld_psDC$Letters),
+  Letter   = letters_cld_psDC$Letters
+)
+
+
+maxpeakscoreDC = DCpeakday1 %>%
+  group_by(Genotype)%>%
+  summarise(max_score = max(Peak_score)) %>%
+  as.tibble()
+
+cld_df_psDC = cld_df_psDC %>%
+  left_join(maxpeakscoreDC, by = "Genotype")  
+
+cld_df_psDC = cld_df_psDC %>%
+   mutate(Genotype = recode(Genotype, "SlcoCD" = "Slco-CD"))
+  
+
+
+```
+### Figure
+```{r Peak Score}
+
 Fig4e = DCpeakday %>%
-  filter(Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
+  filter(Genotype %in% c("WT", "Slco", "Slco-CD")) %>%
   ggplot(aes(x = Genotype, y = Peak_score, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
-  scale_y_continuous(limits = c(0, 5), expand = c(0,0.0005)) +
+  scale_y_continuous(limits = c(0, 5.5), expand = c(0,0.0005)) +
+  geom_text(data = cld_df_psDC, 
+            aes(x = Genotype, y = max_score + 0.255, label = Letter),
+    position = position_dodge(width = 0.9),
+    size = 5,
+    fontface = "bold", 
+    inherit.aes = FALSE) +
+  
   labs(title = "",
        x = "Genotype",
        y = "Peak Disease Score") +
@@ -2722,9 +3102,77 @@ Fig4e = DCpeakday %>%
   theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
+
+Fig4e
 ```
 
 ## Fig 4f - Peak Day
+
+### Stats
+
+```{r}
+
+## Normality check
+
+ggplot(DCpeakday1, aes(sample = Peak_day)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  labs(title = "Q-Q Plot: AUC Distribution",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles")
+
+
+ggplot(DCpeakday1, aes(sample = Peak_day)) +
+  stat_qq(color = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  facet_wrap(~Genotype, scales = "free_y") +
+  labs(title = "Q-Q Plot by Genotype")
+
+
+kruskal_result_peakdayDC <- kruskal.test(Peak_day~ Genotype, data = DCpeakday1)
+
+print(kruskal_result_peakdayDC)
+
+# Dunn's Test for pairwise comparisons
+Peakdaydunn_resultDC <- dunn.test(
+  x    = DCpeakday1$Peak_day,
+  g    = DCpeakday1$Genotype,
+  method = "bh",      # Benjamini-Hochberg
+  alph = 0.05,
+  list = TRUE
+)
+
+
+# Extract p-values and name them correctly for multcompView
+# multcompView needs names in format "Group1-Group2"
+pvals_pdDC <- Peakdaydunn_resultDC$P.adjusted
+names(pvals_pdDC) <- gsub(" - ", "-", Peakdaydunn_resultDC$comparisons)
+
+# Generate compact letter display
+letters_cld_pdDC <- multcompLetters(pvals_pdDC, threshold = 0.05)
+print(letters_cld_pdDC)
+
+# Convert to dataframe for plotting
+cld_df_pdDC <- data.frame(
+  Genotype = names(letters_cld_pdDC$Letters),
+  Letter   = letters_cld_pdDC$Letters
+)
+
+
+maxpeakdayDC = DCpeakday1 %>%
+  group_by(Genotype)%>%
+  summarise(max_day = max(Peak_day)) %>%
+  as.tibble()
+
+cld_df_pdDC = cld_df_pdDC %>%
+  left_join(maxpeakdayDC, by = "Genotype")  
+
+cld_df_pdDC = cld_df_pdDC %>%
+   mutate(Genotype = recode(Genotype, "SlcoCD" = "Slco-CD"))
+  
+
+```
+
 ```{r}
 # Filter out any animals that never develop (i.e. peak score of Day1)
 filtDCpeakday_double <- DConsetday %>%
@@ -2744,9 +3192,16 @@ Fig4f = ggplot(filtDCpeakday_double, aes(x = Genotype, y = Peak_day, fill = Geno
        x = "Genotype",
        y = "Day of Peak Score") +
   theme_classic() +
+   geom_text(data = cld_df_pdDC, 
+            aes(x = Genotype, y = max_score + 0.255, label = Letter),
+    position = position_dodge(width = 0.9),
+    size = 5,
+    fontface = "bold", 
+    inherit.aes = FALSE) +
   theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
+Fig4f
 ```
 
 ```{r}
