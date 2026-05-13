@@ -63,15 +63,6 @@ df <- read_excel("Score_data_and_AUC_estimations.xlsx", sheet = "Transformed")
 weights = read_excel("Score_data_and_AUC_estimations.xlsx", sheet = "Transformed_weight")
 
 
-
-
-#Remove scores from Day 56 in some experiments
-df = df %>% 
-  select(!"Day56")
-
-weights = weights %>% 
-  select(!"Day56")
-
 #Filter incomplete genotypes that lack sample size
 df = df %>% 
   filter(!Genotype %in% c("GFAP", "CXCflox", "Vglutflox", "Slcoflox") )
@@ -176,12 +167,15 @@ long_df$Day = as.factor(long_df$Day)
 
 #Remove First cohort that was only 42d long from this data set:  
 long_df_single = long_df %>%
-  filter(!Cohort %in% c("1", "17"), !Day %in% c("0"))
+  filter(!Cohort %in% c("1", "17"), !Day %in% c("0", "56"))
 
 DC_df = long_df %>%
-  filter(Cohort %in% c("17"))
+  filter(Cohort %in% c("17"), 
+         !Day %in% c("56")) 
 
 long_df_single = droplevels(long_df_single)
+
+
   
 #Summarize the data of clinical scores by Genotype
 summary_df = long_df_single %>%
@@ -342,37 +336,6 @@ cld_df <- data.frame(
   Letter   = letters_cld$Letters
 )
 
-
-################################################################
-## mixed model to account for Cohort
-library(lmerTest) 
-aucnullmod = lmer(AUC ~ 1 + (1 | Cohort), auc_individual, REML = TRUE) # Null model 
-aucmodrandom = lmer(AUC ~ Genotype + (1 | Cohort), auc_individual, REML = TRUE)
-
-#Model considering Cohort as random effect, Restricted Maximum Likelihood estimation = REML takes account of the number of (fixed effects) parameters estimated, losing 1 degree of freedom for each.
-
-summary(aucmodrandom)  # shows p-values via Satterthwaite approximation
-
-anova(aucnullmod, aucmodrandom) #aucmodrandom is more appropriate
-
-library(emmeans)
-library(multcomp)
-
-
-AUCstats = emmeans(aucmodrandom, pairwise ~ Genotype,adjust = "BH")
-
-AUCmodel_means <- emmeans(aucmodrandom, ~ Genotype)
-
-AUC_cld_results <- cld(AUCmodel_means, Letters = letters, adjust = "BH")
-
-summary(AUC_cld_results)
-
-print(AUCstats)
-
-AUCstatsDF = tibble(AUC_cld_results)
-
-write.csv(AUCdunn_result, "AUC_dunn.csv")
-write.csv(AUCstats, "AUC_mixedmodel.csv")
 ```
 
 ### Figure
@@ -485,36 +448,6 @@ cld_df_onset <- data.frame(
 )
 
 
-################## LINEAR MIXED EFFECTS MODEL ############################################
-
-# Test whether null model is better than full model 
-onsetnullmod = lmer(Day_of_Onset ~ 1 + (1 | Cohort), onsetday) # Null model 
-
-onsetmod = lm(Day_of_Onset ~ Genotype + Cohort, onsetday) # Model considering Cohort as fixed effect
-
-
-anova(onsetnullmod, onsetmod)   ### onsetmod is better than null. 
-
-
-#Test whether Cohort is better suited as a fixed or random effect
-
-onsetmodrandom = lmer(Day_of_Onset~ Genotype + (1 | Cohort), onsetday) #Model considering Cohort as random effect
-
-anova(onsetnullmod, onsetmod, onsetmodrandom)
-
-###Note: Model as random effect is better
-
-#################POST-HOC COMPARISONS#################################################
-
-library(emmeans)
-
-# Works with both lm and lmer
-#emmeans(aucmod,   pairwise ~ Genotype)
-
-onsetstats = emmeans(onsetmodrandom, pairwise ~ Genotype,adjust = "tukey")
-
-print(onsetstats)
-
 
 ########ASSIGN SIGN TO LETTER ##### BASED ON GLM, NOT KRUSKAL WALLIS ##################
 Onset_cld_results <- cld(onsetstats, Letters = letters, adjust = "BH")
@@ -556,7 +489,7 @@ s1c = ggplot(onsetday, aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) +
   scale_y_continuous(limits = c(0, 60), expand = c(0,0.0005)) +
   labs(title = "",
        x = "Genotype",
-       y = "Day of Disease Onset (>1)") +
+       y = "Day of Disease Onset (Score >1)") +
   theme_classic() +
   theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
@@ -595,13 +528,13 @@ library(logistf)
 library(multcomp)
 library(multcompView)
 
-model_full <- logistf(ifOnset ~ Genotype + Cohort, data = onsetday)
-model_null <- logistf(ifOnset ~ Cohort, data = onsetday)
+model_full <- logistf(ifOnset ~ Genotype , data = onsetday)
+model_null <- logistf(ifOnset ~ 1, data = onsetday)
 
 # Likelihood ratio test
 anova(model_null, model_full)
 
-incidencestats = emmeans(model_full, pairwise ~ Genotype, adjust = "tukey", type = "response")
+incidencestats = emmeans(model_full, pairwise ~ Genotype, adjust = "Bonferroni", type = "response")
 
 incidencestats
 
@@ -643,11 +576,12 @@ s1d = onset_summary %>%
     position = position_stack(vjust = 0.75),
     size = 2, fontface = "bold", color = "white"
   ) +
-  geom_text(data = cld_df_incidence, aes(x = Genotype, y   = 100 + 5,  # offset above error bar
-                label = trimws(.group)),    # trimws removes extra spaces
-            inherit.aes  = FALSE,
-            size     = 5, 
-            fontface = "bold") +
+  geom_text(data = cld_df_incidence, 
+            aes(x = Genotype, y = 105, label = .group),
+    position = position_dodge(width = 0.9),
+    size = 5,
+    fontface = "bold", 
+    inherit.aes = FALSE)+
   scale_fill_manual(
     values = c("Pct_no_onset" = "grey", "Pct_onset" = "red"),
     labels = c("Did not develop EAE", "Developed EAE")
@@ -663,7 +597,7 @@ s1d = onset_summary %>%
     fill = NULL
   ) +
   theme_classic() +
-  theme(axis.text.x = element_text(face = "bold",, angle = 45, hjust = 1),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  theme(axis.text.x = element_text(face = "bold", angle = 45, hjust = 1),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels) + 
   scale_x_discrete(labels = genotype_labels)
 
@@ -677,30 +611,6 @@ s1d
 
 
 ## Figure S1e - ALL Peak Score
-
-#### Figure
-```{r S1e - Peak Scores}
-s1e = ggplot(peakday, aes(x = Genotype, y = Peak_score, fill = Genotype)) + 
-  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
-  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
-  geom_text(data = cld_df_ps, aes(x = Genotype, y   = max_score + 0.5,  
-                label = trimws(Letter)),    # trimws removes extra spaces
-            inherit.aes  = FALSE,
-            size     = 5, 
-            fontface = "bold") +
-  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
-  scale_y_continuous(limits = c(0, 5), expand = c(0,0.0005)) +
-  labs(title = "",
-       x = "Genotype",
-       y = "Peak Disease Score") +
-  theme_classic() +
-  theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
-  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
-  scale_color_manual(values = genotype_colors, labels = genotype_labels)
-
-s1e
-```
-
 #### Stats
 ```{r S1e Stats}
 
@@ -763,40 +673,32 @@ cld_df_ps = cld_df_ps %>%
 #####################################################################
 
 
-# Test whether null model is better than full model 
-peaknullmod = lmer(Peak_score ~ 1 + (1 | Cohort), peakday) # Null model 
-
-peakmod = lm(Peak_score  ~ Genotype + Cohort, peakday) # Model considering Cohort as fixed effect
-
-
-anova(peaknullmod, peakmod)  ## peakmod model is better
-
-
-#Test whether Cohort is better suited as a fixed or random effect
-
-peakmodrandom = lmer(Peak_score ~ Genotype + (1 | Cohort), peakday) #Model considering Cohort as random effect
-
-anova(peaknullmod, peakmod, peakmodrandom)
-
-###Note: Model as random effect is better
-
-summary(peakmodrandom)
-
-library(emmeans)
-
-# Works with both lm and lmer
-#emmeans(aucmod,   pairwise ~ Genotype)
-
-peakscorestats = emmeans(peakmodrandom, pairwise ~ Genotype,adjust = "tukey")
-
-print(peakscorestats)
-
-
-
-
-
-
 ```
+
+#### Figure
+```{r S1e - Peak Scores}
+s1e = ggplot(peakday, aes(x = Genotype, y = Peak_score, fill = Genotype)) + 
+  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  geom_text(data = cld_df_ps, aes(x = Genotype, y   = max_score + 0.5,  
+                label = trimws(Letter)),    # trimws removes extra spaces
+            inherit.aes  = FALSE,
+            size     = 5, 
+            fontface = "bold") +
+  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
+  scale_y_continuous(limits = c(0, 5), expand = c(0,0.0005)) +
+  labs(title = "",
+       x = "Genotype",
+       y = "Peak Disease Score") +
+  theme_classic() +
+  theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
+  scale_color_manual(values = genotype_colors, labels = genotype_labels)
+
+s1e
+```
+
+
 
 ## Figure S1f - ALL Peak score Day (with non developers)
 #### Stats
@@ -859,37 +761,6 @@ cld_df_pd = cld_df_pd %>%
 
 
 
-#####################################################################
-
-
-# Test whether null model is better than full model 
-daynullmod = lmer(Peak_day ~ 1 + (1 | Cohort), peakday) # Null model 
-
-peakdaymod = lm(Peak_day  ~ Genotype + Cohort, peakday) # Model considering Cohort as fixed effect
-
-
-anova(daynullmod, peakdaymod)  ## null model is better
-
-
-#Test whether Cohort is better suited as a fixed or random effect
-
-daymodrandom = lmer(Peak_day ~ Genotype + (1 | Cohort), peakday) #Model considering Cohort as random effect
-
-anova(daynullmod, peakdaymod, daymodrandom)
-
-###Note: Model as random effect is better
-
-summary(daymodrandom)
-
-library(emmeans)
-
-# Works with both lm and lmer
-#emmeans(aucmod,   pairwise ~ Genotype)
-
-daystats = emmeans(daymodrandom, pairwise ~ Genotype,adjust = "tukey")
-
-print(daystats)
-
 ```
 ### Figure
 ```{r S1f - Peak Score (w nondevelopers)}
@@ -914,72 +785,6 @@ s1f = ggplot(peakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) +
 s1f
 ```
 
-
-
-## Fig S1f-1 - ALL Peak score Day (without non developers)
-#### Figure
-```{r S1-f1 - Peak score Day (without non developers)}
-# Filter out any animals that never develop (i.e. peak score of Day1)
-filtpeakday <- onsetday %>%
-  filter(Day_of_Onset < 55) %>%
-  select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
-  left_join(
-    peakday %>% select(AnimalID, Peak_day, Peak_score),
-    by = "AnimalID"
-  )
-
-s1f1 = ggplot(filtpeakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
-  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
-  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
-  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
-  scale_y_continuous(limits = c(0, 60), breaks = seq(0, 100, by = 5), expand = c(0,0.005)) +
-  labs(title = "",
-       x = "Genotype",
-       y = "Day of Peak Score that developed EAE") +
-  theme_classic() +
-  theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
-  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
-  scale_color_manual(values = genotype_colors, labels = genotype_labels)
-
-
-```
-
-#### Stats
-```{r S1f1 Stats}
-
-# Test whether null model is better than full model 
-daynullmod1 = lmer(Peak_day ~ 1 + (1 | Cohort), filtpeakday) # Null model 
-
-peakdaymod1 = lm(Peak_day  ~ Genotype + Cohort, filtpeakday) # Model considering Cohort as fixed effect
-
-
-anova(daynullmod1, peakdaymod1)  ## null model is better
-
-
-#Test whether Cohort is better suited as a fixed or random effect
-
-daymodrandom1 = lmer(Peak_day ~ Genotype + (1 | Cohort), filtpeakday) #Model considering Cohort as random effect
-
-anova(daynullmod1, peakdaymod1, daymodrandom1)
-
-###Note: Model as random effect is better
-
-summary(daymodrandom1)
-
-library(emmeans)
-
-# Works with both lm and lmer
-#emmeans(aucmod,   pairwise ~ Genotype)
-
-daystats1 = emmeans(daymodrandom1, pairwise ~ Genotype,adjust = "Tukey")
-
-print(daystats1)
-
-
-
-```
-Conclusions: No significant differences in day of peak score between genotypes.
-
 ## FigS1 Cowplot
 ```{r Cowplot of Supp Fig 1}
 
@@ -996,14 +801,14 @@ S1_grid <- plot_grid(
     axis.title.y = element_text(size = 14)) + guides(color = guide_legend(ncol = 3)),
 #S1b
   s1b + theme(legend.position = "inside", 
-              legend.position.inside = c(0.60, 0.90), 
+              legend.position.inside = c(0.50, 0.90), 
               axis.text.y = element_text(size = 12), 
-              axis.title.y = element_text(size = 14)) + guides(fill = guide_legend(ncol = 4)) , 
+              axis.title.y = element_text(size = 14)) + guides(fill = guide_legend(ncol = 3)) , 
   s1c + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
   s1d + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)), 
   s1e + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
   s1f + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)), 
-  s1f1 + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
+  #s1f1 + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
   ncol = 3,
   nrow = 2,
   labels = c("A.","B.", "C.", "D.", "E.", "F.", "G."),
@@ -1113,7 +918,7 @@ auc_individual_geno = genedosage %>%
 
 # Creates means, SD, and SEM for AUC by Genotype
 
-auc_all_geno = auc_indivizdual_geno %>%
+auc_all_geno = auc_individual_geno %>%
    group_by(Genotype) %>%
   summarize( 
     meanAUC = mean(AUC), 
@@ -1123,7 +928,8 @@ auc_all_geno = auc_indivizdual_geno %>%
     .groups = "drop")
                             
 
-
+print(auc_all_geno)
+print(peakday_geno)
 
 ```
 
@@ -1661,7 +1467,7 @@ Fig1d = onset_summary %>%
     fill = NULL
   ) +
   theme_classic() +
-  theme(axis.text.x = element_text(face = "bold",, angle = 30, hjust = 1),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
+  theme(axis.text.x = element_text(face = "bold", angle = 30, hjust = 1),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels) + 
   scale_x_discrete(labels = genotype_labels)
 
@@ -1732,7 +1538,7 @@ Fig1f = ggplot(filtpeakday_endo, aes(x = Genotype, y = Peak_day, fill = Genotype
 Fig1f
 ```
 ## Figure 1F.1 - Peak score Day (without non developers)
-```{r peak score without non-developers}
+```{r peak score without non-developers fig1}
 filtpeakday_endo_filt <- onsetday %>%
   filter(Day_of_Onset < 55, Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")) %>%
   select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
@@ -2020,7 +1826,7 @@ Fig2f = ggplot(filtpeakday_leuko, aes(x = Genotype, y = Peak_day, fill = Genotyp
 Fig2f
 ```
 ## Figure 2f.1 - Peak score Day (without non developers)
-```{r peak score without non-developers}
+```{r peak score without non-developers fig2}
 filtpeakday_leuko_filt <- onsetday %>%
   filter(Day_of_Onset < 55, Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD")) %>%
   select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
@@ -2511,7 +2317,7 @@ anova(model_CNS)
 
 ph_CNS <- art.con(model_CNS, 
                   formula = "Genotype:treatment",
-                  adjust = "bonferroni")
+                  adjust = "bh")
 
 summary(ph_CNS)
 
@@ -2785,7 +2591,8 @@ dunn_resultDC = dunn_resultDC %>%
   as.data.frame()
 
 
-
+library(multcompView)
+library(multcomp)
 # Extract p-values and name them correctly for multcompView
 # multcompView needs names in format "Group1-Group2"
 pvals_DCAUC <- dunn_resultDC$P.adjusted
@@ -2818,11 +2625,11 @@ Fig4b = DC_auc_individual %>%
   filter(Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
   ggplot(aes(x = Genotype, y = AUC, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
-  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", linewidth = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   coord_cartesian(ylim = c(0, 200), expand = c(0,1)) +
   geom_text(data = cld_DC, 
-            aes(x = Genotype, y = max_AUC + 10, label = Letter),
+            aes(x = Genotype, y = max_AUC + 20, label = Letter),
     position = position_dodge(width = 0.9),
     size = 5,
     fontface = "bold")+
@@ -2893,6 +2700,9 @@ cld_DCONSET = cld_DCONSET %>%
    left_join(DConsetday1_MAXONSET, by = "Genotype")  %>%
    mutate(Genotype = recode(Genotype, "SlcoCD" = "Slco-CD"))
 
+cld_DCONSET = cld_DCONSET %>%
+   mutate(label_y = ifelse(Genotype == "WT", max_Onset + 15, max_Onset + 3))
+
 ```
 
 ### Figure 
@@ -2905,7 +2715,7 @@ Fig4c = DConsetday %>%
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
   scale_y_continuous(limits = c(0, 60), expand = c(0,0.0005)) +
   geom_text(data = cld_DCONSET, 
-            aes(x = Genotype, y = max_Onset + 3, label = Letter),
+            aes(x = Genotype, y = label_y, label = Letter),
     position = position_dodge(width = 0.9),
     size = 5,
     fontface = "bold")+
@@ -3042,7 +2852,7 @@ print(kruskal_result_peakscoreDC)
 Peakscoredunn_resultDC <- dunn.test(
   x    = DCpeakday1$Peak_score,
   g    = DCpeakday1$Genotype,
-  method = "bh",      # Benjamini-Hochberg
+  method = "bonferroni",      # Benjamini-Hochberg
   alph = 0.05,
   list = TRUE
 )
@@ -3066,16 +2876,14 @@ cld_df_psDC <- data.frame(
 
 maxpeakscoreDC = DCpeakday1 %>%
   group_by(Genotype)%>%
-  summarise(max_score = max(Peak_score)) %>%
+  summarise(max_score = max(Peak_score) + 0.25) %>%
   as.tibble()
 
 cld_df_psDC = cld_df_psDC %>%
   left_join(maxpeakscoreDC, by = "Genotype")  
 
 cld_df_psDC = cld_df_psDC %>%
-   mutate(Genotype = recode(Genotype, "SlcoCD" = "Slco-CD"))
-  
-
+   mutate(Genotype = recode(Genotype, "SlcoCD" = "Slco-CD")) 
 
 ```
 ### Figure
@@ -3087,7 +2895,7 @@ Fig4e = DCpeakday %>%
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
-  scale_y_continuous(limits = c(0, 5.5), expand = c(0,0.0005)) +
+  scale_y_continuous(limits = c(0, 8), expand = c(0,0.0005)) +
   geom_text(data = cld_df_psDC, 
             aes(x = Genotype, y = max_score + 0.255, label = Letter),
     position = position_dodge(width = 0.9),
@@ -3137,7 +2945,7 @@ print(kruskal_result_peakdayDC)
 Peakdaydunn_resultDC <- dunn.test(
   x    = DCpeakday1$Peak_day,
   g    = DCpeakday1$Genotype,
-  method = "bh",      # Benjamini-Hochberg
+  method = "bonferroni",      # Benjamini-Hochberg
   alph = 0.05,
   list = TRUE
 )
@@ -3170,20 +2978,20 @@ cld_df_pdDC = cld_df_pdDC %>%
 cld_df_pdDC = cld_df_pdDC %>%
    mutate(Genotype = recode(Genotype, "SlcoCD" = "Slco-CD"))
   
+DCpeakday_recode = DCpeakday1 %>%
+  mutate(
+    Genotype = recode(Genotype, "SlcoCD" = "Slco-CD"),
+    Genotype = factor(Genotype, levels = c("WT", "Slco", "Slco-CD"))
+  )
+
 
 ```
 
 ```{r}
-# Filter out any animals that never develop (i.e. peak score of Day1)
-filtDCpeakday_double <- DConsetday %>%
-  filter(Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
-  select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
-  left_join(
-    DCpeakday %>% select(AnimalID, Peak_day, Peak_score),
-    by = "AnimalID"
-  )
 
-Fig4f = ggplot(filtDCpeakday_double, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
+
+
+Fig4f = ggplot(DCpeakday_recode, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
@@ -3193,7 +3001,7 @@ Fig4f = ggplot(filtDCpeakday_double, aes(x = Genotype, y = Peak_day, fill = Geno
        y = "Day of Peak Score") +
   theme_classic() +
    geom_text(data = cld_df_pdDC, 
-            aes(x = Genotype, y = max_score + 0.255, label = Letter),
+            aes(x = Genotype, y = max_day + 2, label = Letter),
     position = position_dodge(width = 0.9),
     size = 5,
     fontface = "bold", 
@@ -3201,31 +3009,11 @@ Fig4f = ggplot(filtDCpeakday_double, aes(x = Genotype, y = Peak_day, fill = Geno
   theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
+
 Fig4f
 ```
 
-```{r}
-filtpeakday_DCdouble_filt <- DConsetday %>%
-  filter(Day_of_Onset < 55, Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
-  select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
-  left_join(
-    DCpeakday %>% select(AnimalID, Peak_day, Peak_score),
-    by = "AnimalID"
-  )
 
-Fig4f1 = ggplot(filtpeakday_DCdouble_filt, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
-  stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
-  stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
-  geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
-  scale_y_continuous(limits = c(0, 60), breaks = seq(0, 100, by = 5), expand = c(0,0.005)) +
-  labs(title = "",
-       x = "Genotype",
-       y = "Day of Peak Score that developed EAE") +
-  theme_classic() +
-  theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
-  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
-  scale_color_manual(values = genotype_colors, labels = genotype_labels)
-```
 ## Fig4 Cowplot
 ```{r Cowplot of Fig 2}
 
