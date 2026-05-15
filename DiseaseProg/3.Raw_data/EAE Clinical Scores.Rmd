@@ -226,6 +226,18 @@ peakday = long_df_single %>%
   ) %>%
   mutate(Peak_day = as.numeric(Peak_day))
 
+peakday_score_all = peakday %>%
+   group_by(Genotype) %>%
+  summarize( 
+    meanpeakday = mean(Peak_day), 
+    sdpd = sd(Peak_day), 
+    SEM_pd = sdpd/sqrt(n()),
+    meanpeakscore = mean(Peak_score), 
+    sdps = sd(Peak_score), 
+    SEM_ps = sdpd/sqrt(n()),
+    n = n(),
+        .groups = "drop")
+
 
 # Calculates AUC for each animals (use for plotting)
 auc_individual = long_df_single %>%
