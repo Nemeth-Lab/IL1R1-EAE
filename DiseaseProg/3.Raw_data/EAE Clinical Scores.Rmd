@@ -226,7 +226,52 @@ peakday = long_df_single %>%
   ) %>%
   mutate(Peak_day = as.numeric(Peak_day))
 
-peakday_score_all = peakday %>%
+
+
+# Calculates AUC for each animals (use for plotting)
+auc_individual = long_df_single %>%
+  group_by(AnimalID, Genotype, Cohort) %>%
+  arrange(as.numeric(Day), .by_group = TRUE) %>%
+  summarize(AUC = auc(x = as.numeric(Day), y = as.numeric(Score), type = "linear"),
+                               .groups = "drop")
+
+
+
+```
+# Summary Stats Fig S1
+```{r}
+## AUC Stat Summary
+auc_summary = auc_individual %>%
+   group_by(Genotype) %>%
+  summarize( 
+    meanAUC = mean(AUC), 
+    sdAUC = sd(AUC), 
+    SEM = sdAUC/sqrt(n()),
+    n = n(),
+    
+    .groups = "drop")
+
+## Onset SUmmary 
+
+onset_summary <- onsetday %>%
+  group_by(Genotype) %>%
+  summarize(
+    Total_n   = n(),
+    n_onset   = sum(Day_of_Onset < 55),
+    Incidence = n_onset / Total_n * 100,
+    SEM       = (sd(Day_of_Onset < 55) / sqrt(Total_n)) * 100,
+    meanDOO  = mean(Day_of_Onset), #Mean day of onset (DOO)
+    SD_DOO = sd(Day_of_Onset), # SD day of onset (DOO)
+    SEM_DOO = (sd(Day_of_Onset) / sqrt(Total_n)), #SEM of onset (DOO) 
+    .groups   = "drop"
+  )
+
+# Percent Incidence Summary
+ #See Below (S1d Summary Stats)
+
+# Peak Disease Score and Day Summary
+
+pd_Summary= peakday %>%
    group_by(Genotype) %>%
   summarize( 
     meanpeakday = mean(Peak_day), 
@@ -239,37 +284,13 @@ peakday_score_all = peakday %>%
         .groups = "drop")
 
 
-# Calculates AUC for each animals (use for plotting)
-auc_individual = long_df_single %>%
-  group_by(AnimalID, Genotype, Cohort) %>%
-  arrange(as.numeric(Day), .by_group = TRUE) %>%
-  summarize(AUC = auc(x = as.numeric(Day), y = as.numeric(Score), type = "linear"),
-                               .groups = "drop")
 
-
-# Creates means, SD, and SEM for AUC by Genotype
-
-auc_all = auc_individual %>%
-   group_by(Genotype) %>%
-  summarize( 
-    meanAUC = mean(AUC), 
-    sdAUC = sd(AUC), 
-    SEM = sdAUC/sqrt(n()),
-    n = n(),
-    
-    .groups = "drop")
-                            
 ```
+
+
+
 
 ## Figure S1a - ALL SCORES
-
-### Stats
-
-```{r S1a Stats - Clinical Scores - GLMM }
-
-##USE AUC
-
-```
 
 ### Figure
 ```{r Supplementary Figures ALL SINGLE GENOTYPES}
@@ -300,6 +321,9 @@ s1a
 
 ### Stats
 ```{r S1b AUC Stats}
+### sUMMARY STATS
+ auc_individual
+
 ## Normality check
 
 ggplot(auc_individual, aes(sample = AUC)) +
@@ -512,9 +536,10 @@ s1c
 
 
 
-## Figure S1d - ALL Percent Onset
-
+## Figure S1d - ALL Percent Incidence
+### Summary Stats 
 ```{r}
+
 onset_summary_long = onset_summary %>%
   mutate(
     n_no_onset   = Total_n - n_onset,
@@ -527,6 +552,23 @@ onset_summary_long = onset_summary %>%
     values_to = "Percentage"
   ) %>%
   mutate(Status = factor(Status, levels = c("Pct_no_onset", "Pct_onset")))
+
+
+onset_summary_table = onset_summary %>%
+  dplyr::select(Genotype, Total_n, n_onset, Incidence, SEM, meanDOO, SD_DOO, SEM_DOO) %>%
+  distinct()
+
+
+onset_summary_table = onset_summary_table %>%
+  left_join(
+    onset_summary_long %>% 
+      dplyr::select(Genotype, Status, Percentage) %>% 
+      distinct() %>%
+      pivot_wider(names_from = Status, values_from = Percentage),
+    by = "Genotype"
+  )
+
+
 ```
 
 #### Stats
@@ -796,6 +838,19 @@ s1f = ggplot(peakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) +
 
 s1f
 ```
+## ALL SUMMARY STATS
+
+```{r}
+
+onset_summary_unique = onset_summary_table %>%
+  dplyr::select(Genotype, Status, Percentage) %>%
+  distinct() %>%
+  pivot_wider(names_from = Status, values_from = Percentage)
+
+
+S1ALLSUMMARYSTATS = list(onset_summary_table, auc_summary, pd_Summary) %>%
+  reduce(left_join, by = "Genotype")
+```
 
 ## FigS1 Cowplot
 ```{r Cowplot of Supp Fig 1}
@@ -946,8 +1001,6 @@ print(peakday_geno)
 ```
 
 ## Figure S2a - AUC
-
-#### Stats - No stats
 
 #### Figure
 
@@ -2594,7 +2647,7 @@ library(dunn.test)
 dunn_resultDC <- dunn.test(
   x    = DC_auc_individual1$AUC,
   g    = DC_auc_individual1$Genotype,
-  method = "bh",      # Benjamini-Hochberg; use "bonferroni" if you prefer
+  method = "bh",      # Benjamini-Hochbergr
   alph = 0.05,
   list = TRUE
 )
@@ -2759,7 +2812,7 @@ model_nullDC <- logistf(ifOnset ~ 1, data = DConsetday)
 # Likelihood ratio test
 anova(model_nullDC, model_fullDC)
 
-incidencestatsDC = emmeans(model_fullDC, pairwise ~ Genotype, adjust = "tukey", type = "response")
+incidencestatsDC = emmeans(model_fullDC, pairwise ~ Genotype, adjust = "sidak", type = "response")
 
 incidencestatsDC
 
