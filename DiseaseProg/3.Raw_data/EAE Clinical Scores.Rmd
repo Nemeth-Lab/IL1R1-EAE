@@ -248,6 +248,7 @@ auc_summary = auc_individual %>%
     sdAUC = sd(AUC), 
     SEM = sdAUC/sqrt(n()),
     n = n(),
+    cohort = n_distinct(as.numeric(Cohort)),
     
     .groups = "drop")
 
@@ -262,7 +263,8 @@ onset_summary <- onsetday %>%
     SEM       = (sd(Day_of_Onset < 55) / sqrt(Total_n)) * 100,
     meanDOO  = mean(Day_of_Onset), #Mean day of onset (DOO)
     SD_DOO = sd(Day_of_Onset), # SD day of onset (DOO)
-    SEM_DOO = (sd(Day_of_Onset) / sqrt(Total_n)), #SEM of onset (DOO) 
+    SEM_DOO = (sd(Day_of_Onset) / sqrt(Total_n)),
+    cohort = n_distinct(as.numeric(Cohort)),#SEM of onset (DOO) 
     .groups   = "drop"
   )
 
