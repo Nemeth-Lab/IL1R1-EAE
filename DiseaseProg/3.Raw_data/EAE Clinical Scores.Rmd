@@ -24,8 +24,9 @@ output: html_notebook
 #install.packages("caTools") ## for AUC calc 
 #install.packages("emmeans")
 #install.packages("dunn.test")
-
-install.packages("logistf")
+#install.packages("FSA")
+#install.packages("logistf")
+install.packages("agricolae")
 ```
 
 # Load Libraries
@@ -34,11 +35,7 @@ For this project we need multiple type of packages to analyze the data.
 
 ```{r Libraries Required}
 library(tidyverse)
-#library(sjPlot)
-#library(bayesplot)
 library(lme4) 
-#require(flexplot)
-#library(flexplot)
 require(openxlsx)
 library(readxl)
 library(MESS)
@@ -47,6 +44,7 @@ library("emmeans")
 library(here)
 library(dunn.test)
 library(logistf)
+library(cowplot)
 ```
 
 ```{r Import the Data}
@@ -323,8 +321,6 @@ s1a
 
 ### Stats
 ```{r S1b AUC Stats}
-### sUMMARY STATS
- auc_individual
 
 ## Normality check
 
@@ -391,7 +387,7 @@ comparison_matrix <- c(
 maxAUC = auc_individual %>%
   group_by(Genotype)%>%
   summarise(max_AUC = max(AUC)) %>%
-  as.tibble()
+  as_tibble()
 
 
 cld_df = cld_df %>%
@@ -447,14 +443,15 @@ ggplot(onsetday, aes(sample = Day_of_Onset)) +
 ###################NONPARAMETRIC TEST - KRUSKAL WALLIS#############
 
 # Kruskal Wallis Test
-install.packages("FSA")
+
 library(FSA)
 
-install.packages("agricolae")
+
 
 library(agricolae)
 library(dunn.test)
-library(rcompanion)
+
+
 
 
 kruskal_result_onset <- kruskal.test(Day_of_Onset ~ Genotype, data = onsetday)
@@ -465,7 +462,7 @@ print(kruskal_result_onset)
 Onsetdunn_result <- dunn.test(
   x    = onsetday$Day_of_Onset,
   g    = onsetday$Genotype,
-  method = "bh",      # Benjamini-Hochberg
+  method = "Bonferroni",      # Benjamini-Hochberg
   alph = 0.05,
   list = TRUE
 )
@@ -485,30 +482,6 @@ cld_df_onset <- data.frame(
   Letter   = letters_cld_onset$Letters
 )
 
-
-
-########ASSIGN SIGN TO LETTER ##### BASED ON GLM, NOT KRUSKAL WALLIS ##################
-Onset_cld_results <- cld(onsetstats, Letters = letters, adjust = "BH")
-
-summary(Onset_cld_results)
-
-print(AUCstats)
-
-Onset_cld_resultsDF = tibble(Onset_cld_results)
-
-Onset_cld_resultsDF = Onset_cld_resultsDF %>%
-  mutate(.group = str_trim(.group))
-
-
-maxonset = onsetday %>%
-  group_by(Genotype)%>%
-  summarise(mean_onset = mean(Day_of_Onset)) %>%
-  as.tibble()
-
-Onset_cld_resultsDF = Onset_cld_resultsDF %>%
-  left_join(maxonset, by = "Genotype")
-
-#########################
 
 ```
 ### Figure 
@@ -596,7 +569,7 @@ incidencestats
 
 
 cld_incidence <- cld(incidencestats$emmeans, 
-                  adjust   = "tukey",
+                  adjust   = "sidak",
                   Letters  = letters,
                   alpha    = 0.05,
                   reversed = TRUE)  # reversed=TRUE so 'a' = highest mean
@@ -722,10 +695,12 @@ cld_df_ps <- data.frame(
 maxpeakscore = peakday %>%
   group_by(Genotype)%>%
   summarise(max_score = max(Peak_score)) %>%
-  as.tibble()
+  as_tibble()
 
 cld_df_ps = cld_df_ps %>%
   left_join(maxpeakscore, by = "Genotype")
+
+cld_df_ps
 #####################################################################
 
 
@@ -742,7 +717,7 @@ s1e = ggplot(peakday, aes(x = Genotype, y = Peak_score, fill = Genotype)) +
             size     = 5, 
             fontface = "bold") +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
-  scale_y_continuous(limits = c(0, 5), expand = c(0,0.0005)) +
+  scale_y_continuous(limits = c(0, 5), expand = c(0,0.0005), oob = scales::squish) +
   labs(title = "",
        x = "Genotype",
        y = "Peak Disease Score") +
@@ -844,14 +819,11 @@ s1f
 
 ```{r}
 
-onset_summary_unique = onset_summary_table %>%
-  dplyr::select(Genotype, Status, Percentage) %>%
-  distinct() %>%
-  pivot_wider(names_from = Status, values_from = Percentage)
-
-
 S1ALLSUMMARYSTATS = list(onset_summary_table, auc_summary, pd_Summary) %>%
   reduce(left_join, by = "Genotype")
+
+#Last exported 6/10/2026
+#write.csv(S1ALLSUMMARYSTATS, "SupplementalFigure1SummaryStats.csv")
 ```
 
 ## FigS1 Cowplot
@@ -968,7 +940,7 @@ onset_sum_geno <- onsetday_geno %>%
 
 #Peak day and peak score in long format
 peakday_geno = genedosage %>%
-  group_by(animalID, Genotype) %>%
+  group_by( Genotype) %>%
   summarise(
     Peak_day = Day[which.max(as.numeric(as.character(Score)))]   ,
     Peak_score = max(as.numeric(as.character(Score)), na.rm = TRUE),
@@ -1000,6 +972,9 @@ auc_all_geno = auc_individual_geno %>%
 print(auc_all_geno)
 print(peakday_geno)
 
+
+S2SUMMARYSTATS = list(auc_all_geno,peakday_geno) %>%
+  reduce(left_join, by = "Genotype")
 ```
 
 ## Figure S2a - AUC
