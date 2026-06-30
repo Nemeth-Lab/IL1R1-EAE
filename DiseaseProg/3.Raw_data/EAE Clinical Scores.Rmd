@@ -250,6 +250,7 @@ auc_summary = auc_individual %>%
     
     .groups = "drop")
 
+auc_summary
 ## Onset SUmmary 
 
 onset_summary <- onsetday %>%
@@ -350,7 +351,7 @@ library(multcompView)
 AUCdunn_result <- dunn.test(
   x      = auc_individual$AUC,
   g      = auc_individual$Genotype,
-  method = "bh",
+  method = "bonferroni",
   alph   = 0.05,
   list   = TRUE
 )
