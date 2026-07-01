@@ -1,6 +1,8 @@
 ---
 title: "Nemeth, Liu et al 2026 Data"
-output: html_notebook
+output:
+  pdf_document: default
+  html_notebook: default
 ---
 
 ```{r renv, include=FALSE}
@@ -344,6 +346,10 @@ ggplot(auc_individual, aes(sample = AUC)) +
 
 # Kruskal Wallis Test
 
+kruskal_result_AUC <- kruskal.test(AUC ~ Genotype, data = auc_individual)
+
+print(kruskal_result_AUC)
+
 library(dunn.test)
 library(multcompView)
 
@@ -354,6 +360,14 @@ AUCdunn_result <- dunn.test(
   method = "bonferroni",
   alph   = 0.05,
   list   = TRUE
+)
+
+
+dunn_AUC <- data.frame(
+  Comparison = AUCdunn_result$comparisons,
+  Z = AUCdunn_result$Z,
+  P_unadjusted = AUCdunn_result$P,
+  P_adjusted = AUCdunn_result$P.adjusted
 )
 
 # Extract p-values and name them correctly for multcompView
@@ -468,6 +482,12 @@ Onsetdunn_result <- dunn.test(
   list = TRUE
 )
 
+dunn_onset <- data.frame(
+  Comparison = Onsetdunn_result$comparisons,
+  Z = Onsetdunn_result$Z,
+  P_unadjusted = Onsetdunn_result$P,
+  P_adjusted = Onsetdunn_result$P.adjusted
+)
 # Extract p-values and name them correctly for multcompView
 # multcompView needs names in format "Group1-Group2"
 pvals_onset <- Onsetdunn_result$P.adjusted
@@ -569,6 +589,33 @@ incidencestats = emmeans(model_full, pairwise ~ Genotype, adjust = "Bonferroni",
 incidencestats
 
 
+emm_table <- summary(incidencestats)
+
+
+emm_df <- as.data.frame(emm_table)
+
+# Optional formatting
+emm_df <- emm_df[, c("Genotype", "prob", "SE", "lower.CL", "upper.CL")]
+colnames(emm_df) <- c("Genotype", "Probability", "SE", "Lower CI", "Upper CI")
+
+
+contrast_table <- summary(contrast(incidencestats, method = "pairwise"), infer = TRUE)
+
+contrast_df <- as.data.frame(contrast_table)
+
+
+
+# Select useful columns
+contrast_df <- contrast_df[, c("contrast", "odds.ratio", "SE", "p.value")]
+
+colnames(contrast_df) <- c("Comparison", "Odds Ratio", "SE", "Adjusted p-value")
+
+contrast_df <- separate(contrast_df, Comparison, 
+                        into = c("Group1", "Group2"), sep = " / ")
+
+
+
+## Compact Letter Display
 cld_incidence <- cld(incidencestats$emmeans, 
                   adjust   = "sidak",
                   Letters  = letters,
@@ -576,6 +623,9 @@ cld_incidence <- cld(incidencestats$emmeans,
                   reversed = TRUE)  # reversed=TRUE so 'a' = highest mean
 
 print(cld_incidence)
+
+
+
 
 # cld() output is already a clean dataframe — no manual extraction needed
 cld_df_incidence <- as.data.frame(cld_incidence)
@@ -672,9 +722,16 @@ print(kruskal_result_peakscore)
 Peakscoredunn_result <- dunn.test(
   x    = peakday$Peak_score,
   g    = peakday$Genotype,
-  method = "bh",      # Benjamini-Hochberg
+  method = "bonferroni",      # Benjamini-Hochberg
   alph = 0.05,
   list = TRUE
+)
+
+dunn_pe4akscore <- data.frame(
+  Comparison = Peakscoredunn_result$comparisons,
+  Z = Peakscoredunn_result$Z,
+  P_unadjusted = Peakscoredunn_result$P,
+  P_adjusted = Peakscoredunn_result$P.adjusted
 )
 
 # Extract p-values and name them correctly for multcompView
@@ -762,7 +819,7 @@ print(kruskal_result_peakday)
 Peakdaydunn_result <- dunn.test(
   x    = peakday$Peak_day,
   g    = peakday$Genotype,
-  method = "bh",      # Benjamini-Hochberg
+  method = "Bonferroni",     
   alph = 0.05,
   list = TRUE
 )
@@ -941,7 +998,7 @@ onset_sum_geno <- onsetday_geno %>%
 
 #Peak day and peak score in long format
 peakday_geno = genedosage %>%
-  group_by( Genotype) %>%
+  group_by(Genotype, animalID) %>%
   summarise(
     Peak_day = Day[which.max(as.numeric(as.character(Score)))]   ,
     Peak_score = max(as.numeric(as.character(Score)), na.rm = TRUE),
@@ -2075,6 +2132,9 @@ ggplot(auc_prolif, aes(sample = AUC)) +
 
 
 # Kruskal Wallis Test
+kruskal_prolif_AUC <- kruskal.test(AUC ~ Genotype, data = auc_prolif)
+
+print(kruskal_prolif_AUC)
 
 library(dunn.test)
 library(multcompView)
@@ -2083,7 +2143,7 @@ library(multcompView)
 AUCprolifdunn_result <- dunn.test(
   x      = auc_prolif$AUC,
   g      = auc_prolif$Genotype,
-  method = "bh",
+  method = "bonferroni",
   alph   = 0.05,
   list   = TRUE
 )
@@ -2203,7 +2263,7 @@ anova(model_SPL)
 
 ph_SPL <- art.con(model_SPL, 
                   formula = "Genotype:treatment",
-                  adjust = "bonferroni")
+                  adjust = "bh")
 
 summary(ph_SPL)
 
@@ -2698,21 +2758,26 @@ DConsetday1 = DConsetday %>%
   mutate( Genotype = str_remove(Genotype, "-"))
 
 
+
 ## Run Kruskal Wallis as confirmatory step: 
 
-DCOnsetkrusk = kruskal.test(Day_of_Onset~ Genotype, data = DConsetday1 ) ##Kruskal Wallis test for non-normal data
+DCOnsetkrusk = kruskal.test(Day_of_Onset~ Genotype, data = DConsetday1) ##Kruskal Wallis test for non-normal data
+
+
+print(DCOnsetkrusk)
 
 library(dunn.test)
 
 
 #  Post-hoc Dunn's test with Benjamini-Hochberg correction
 dunn_resultDCONSET <- dunn.test(
-  x    = DConsetday1$Day_of_Onset,
-  g    = DConsetday1$Genotype,
+  x    = DConsetday$Day_of_Onset,
+  g    = DConsetday$Genotype,
   method = "bh",      # Benjamini-Hochberg; use "bonferroni" if you prefer
   alph = 0.05,
   list = TRUE
 )
+
 
 dunn_resultDCONSET = dunn_resultDCONSET %>% 
   as.data.frame()
@@ -2734,7 +2799,7 @@ cld_DCONSET <- data.frame(
   Letter   = letters_DCONSET$Letters
 )
 
-DConsetday1_MAXONSET = DConsetday1 %>%
+DConsetday1_MAXONSET = DConsetday %>%
  group_by(Genotype)%>%
   summarise(max_Onset = max(Day_of_Onset))
 
