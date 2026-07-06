@@ -90,7 +90,7 @@ genotype_colors <- c(
   "WT" = "black", "rr" = "blue", "Tie" = "yellow", "Tie2flox" = "grey", 
   "GR" = "red","Vglut" = "green", "Slco" = "lightblue", "Lysm" = "magenta", 
   "CXC" = "cyan", "CamK" = "darkred", "CD" = "orange","Slco-CD" = "darkgreen",
-"G_r" = "darkgray")
+"G_r" = "darkgray", "SlcoCD" = "darkgreen")
 
 
 
@@ -106,8 +106,9 @@ genotype_labels <- c(
   "CXC" = expression(italic("Cx3Cr1Cre-Il1r1")^"r/r"),
   "CamK" = expression(italic("CamKiiCre-Il1r1")^"r/r"), 
   "CD" = expression(italic("CD4Cre-Il1r1")^"r/r"), 
-  "Slco-CD" = expression(italic("Slco1c1-iCre:CD4Cre-Il1r1")^"r/r"), 
+  "Slco-CD" = expression(italic("Slco1c1-iCre:CD4Cre-Il1r1")^"r/r"),
   "G_r" = expression(italic("Il1r1")^"GR/r")
+  
 )
 ```
 
@@ -2682,7 +2683,7 @@ library(dunn.test)
 
 
 #  Post-hoc Dunn's test with Benjamini-Hochberg correction
-dunn_resultDC <- dunn.test(
+dunn_resultAUCDC <- dunn.test(
   x    = DC_auc_individual1$AUC,
   g    = DC_auc_individual1$Genotype,
   method = "bh",      # Benjamini-Hochbergr
@@ -2757,14 +2758,16 @@ Fig4b
 DConsetday1 = DConsetday %>%
   mutate( Genotype = str_remove(Genotype, "-"))
 
-
+write.csv(DConsetday, here("DConsetday.csv"))
 
 ## Run Kruskal Wallis as confirmatory step: 
 
-DCOnsetkrusk = kruskal.test(Day_of_Onset~ Genotype, data = DConsetday1) ##Kruskal Wallis test for non-normal data
-
+DCOnsetkrusk = kruskal.test(Day_of_Onset~ Genotype, data = DConsetday) ##Kruskal Wallis test for non-normal data
+DCOnsetkrusk1 = kruskal.test(Day_of_Onset~ Genotype, data = DConsetday1)
 
 print(DCOnsetkrusk)
+print(DCOnsetkrusk1)
+
 
 library(dunn.test)
 
@@ -2773,21 +2776,34 @@ library(dunn.test)
 dunn_resultDCONSET <- dunn.test(
   x    = DConsetday$Day_of_Onset,
   g    = DConsetday$Genotype,
-  method = "bh",      # Benjamini-Hochberg; use "bonferroni" if you prefer
+  method = "bh",      # Benjamini-Hochberg
   alph = 0.05,
   list = TRUE
 )
+
 
 
 dunn_resultDCONSET = dunn_resultDCONSET %>% 
   as.data.frame()
 
 
+dunn_resultDCONSET$comparisons <- gsub(
+  "Slco-CD",
+  "SlcoCD",
+  dunn_resultDCONSET$comparisons
+)
+
 
 # Extract p-values and name them correctly for multcompView
 # multcompView needs names in format "Group1-Group2"
 pvals_DCONSET <- dunn_resultDCONSET$P.adjusted
+
+
+
 names(pvals_DCONSET) <- gsub(" - ", "-", dunn_resultDCONSET$comparisons)
+
+
+print(pvals_DCONSET)
 
 # Generate compact letter display
 letters_DCONSET <- multcompLetters(pvals_DCONSET, threshold = 0.05)
@@ -2798,15 +2814,34 @@ cld_DCONSET <- data.frame(
   Genotype = names(letters_DCONSET$Letters),
   Letter   = letters_DCONSET$Letters
 )
+print(cld_DCONSET)
+
 
 DConsetday1_MAXONSET = DConsetday %>%
  group_by(Genotype)%>%
   summarise(max_Onset = max(Day_of_Onset))
 
 
+DConsetday1_MAXONSET$Genotype <- gsub(
+  "Slco-CD",
+  "SlcoCD",
+  DConsetday1_MAXONSET$Genotype
+)
+
+print(DConsetday1_MAXONSET)
+
 cld_DCONSET = cld_DCONSET %>%
-   left_join(DConsetday1_MAXONSET, by = "Genotype")  %>%
-   mutate(Genotype = recode(Genotype, "SlcoCD" = "Slco-CD"))
+   left_join(DConsetday1_MAXONSET, by = "Genotype")  
+
+
+cld_DCONSET$Genotype <- gsub(
+  "SlcoCD",
+  "Slco-CD",
+  cld_DCONSET$Genotype
+)
+
+
+
 
 cld_DCONSET = cld_DCONSET %>%
    mutate(label_y = ifelse(Genotype == "WT", max_Onset + 15, max_Onset + 3))
@@ -2816,12 +2851,15 @@ cld_DCONSET = cld_DCONSET %>%
 ### Figure 
 ```{r Fig4c Onset Day}
 Fig4c = DConsetday %>% 
-  filter(Genotype %in% c("WT", "GR", "rr", "CD", "Slco", "Slco-CD")) %>%
+  filter(Genotype %in% c("WT", "Slco", "Slco-CD")) %>%
+
+
+
   ggplot(aes(x = Genotype, y = Day_of_Onset, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
-  scale_y_continuous(limits = c(0, 60), expand = c(0,0.0005)) +
+  scale_y_continuous(limits = c(0, 70), expand = c(0,0.0005)) +
   geom_text(data = cld_DCONSET, 
             aes(x = Genotype, y = label_y, label = Letter),
     position = position_dodge(width = 0.9),
@@ -2861,7 +2899,7 @@ incidencestatsDC
 
 
 cld_incidenceDC <- cld(incidencestatsDC$emmeans, 
-                  adjust   = "tukey",
+                  adjust   = "bh",
                   Letters  = letters,
                   alpha    = 0.05,
                   reversed = TRUE)  # reversed=TRUE so 'a' = highest mean
@@ -2960,7 +2998,7 @@ print(kruskal_result_peakscoreDC)
 Peakscoredunn_resultDC <- dunn.test(
   x    = DCpeakday1$Peak_score,
   g    = DCpeakday1$Genotype,
-  method = "bonferroni",      # Benjamini-Hochberg
+  method = "bh",      # Benjamini-Hochberg
   alph = 0.05,
   list = TRUE
 )
@@ -3053,7 +3091,7 @@ print(kruskal_result_peakdayDC)
 Peakdaydunn_resultDC <- dunn.test(
   x    = DCpeakday1$Peak_day,
   g    = DCpeakday1$Genotype,
-  method = "bonferroni",      # Benjamini-Hochberg
+  method = "bh",      # Benjamini-Hochberg
   alph = 0.05,
   list = TRUE
 )
@@ -3094,7 +3132,7 @@ DCpeakday_recode = DCpeakday1 %>%
 
 
 ```
-
+## Figure
 ```{r}
 
 
