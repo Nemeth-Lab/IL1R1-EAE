@@ -400,7 +400,7 @@ comparison_matrix <- c(
   "Slco-WT", "Lysm-WT", "CamK-WT", "CD-WT", "CXC-WT", 
   "Tie2flox-WT", "Vglut-WT"
 )
-maxAUC = auc_individual %>%
+maxAUC = auc_individual  %>%
   group_by(Genotype)%>%
   summarise(max_AUC = max(AUC)) %>%
   as_tibble()
@@ -3161,7 +3161,7 @@ Fig4f
 
 
 ## Fig4 Cowplot
-```{r Cowplot of Fig 2}
+```{r Cowplot of Fig 4}
 
 #install.packages("cowplot")
 library(cowplot)
