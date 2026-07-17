@@ -2171,7 +2171,7 @@ library(multcompView)
 AUCprolifdunn_result <- dunn.test(
   x      = auc_prolif$AUC,
   g      = auc_prolif$Genotype,
-  method = "bonferroni",
+  method = "bh",
   alph   = 0.05,
   list   = TRUE
 )
@@ -2455,7 +2455,7 @@ CNS_prolif = read.csv("CNS_StimIndex_25MOG - Copy.csv") %>%
       str_detect(animalID, "Tie2Cre.R1r.r") ~ "Tie",
       .default = NA_character_
     )
-  )
+  ) 
 
 CNS_prolif = CNS_prolif %>%
   mutate(treatment = factor(treatment, levels = c("media", "25ug/ml MOG")))
@@ -2472,6 +2472,37 @@ CNS_prolif = CNS_prolif %>%
 
 ###Stats
 ```{r}
+#not log transformed
+fit_CNS <- lm(value ~ Genotype * treatment, data = CNS_prolif)
+
+print(fit_CNS)
+
+resid_CNS <- tibble(
+  fitted    = fitted(fit_CNS),
+  resid     = resid(fit_CNS),
+  std_resid = rstandard(fit_CNS),
+  Genotype  = CNS_prolif$Genotype,
+  treatment = CNS_prolif$treatment   
+)
+
+##install.packages("qqplotr")
+library(qqplotr)
+
+ggplot(resid_CNS, aes(x = fitted, y = resid)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
+  geom_point(color = "steelblue", alpha = 0.7) +
+  labs(title = "Residuals vs Fitted",
+       x = "Fitted (group mean)", y = "Residual") +
+  theme_bw()
+
+ggplot(resid_CNS, aes(sample = std_resid)) +
+  stat_qq_band(alpha = 0.3, fill = "steelblue") +
+  stat_qq_line(color = "red", linetype = "dashed") +
+  stat_qq_point(color = "steelblue") +
+  labs(title = "Q-Q Plot of Model Residuals",
+       x = "Theoretical Quantiles", y = "Standardized Residuals") +
+  theme_bw()
+
 ##log transform of data
 fit_cns <- lm(log(value) ~ Genotype * treatment, data = CNS_prolif)
 
@@ -2507,68 +2538,12 @@ ggplot(resid_cns, aes(fitted, resid)) +
 
 
 
-
-
-
-#not log transformed
-fit_CNS <- lm(value ~ Genotype * treatment, data = CNS_prolif)
-
-print(fit_CNS)
-
-resid_CNS <- tibble(
-  fitted    = fitted(fit_CNS),
-  resid     = resid(fit_CNS),
-  std_resid = rstandard(fit_CNS),
-  Genotype  = CNS_prolif$Genotype,
-  treatment = CNS_prolif$treatment   
-)
-
-##install.packages("qqplotr")
-library(qqplotr)
-
-ggplot(resid_CNS, aes(x = fitted, y = resid)) +
-  geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
-  geom_point(color = "steelblue", alpha = 0.7) +
-  labs(title = "Residuals vs Fitted",
-       x = "Fitted (group mean)", y = "Residual") +
-  theme_bw()
-
-ggplot(resid_CNS, aes(sample = std_resid)) +
-  stat_qq_band(alpha = 0.3, fill = "steelblue") +
-  stat_qq_line(color = "red", linetype = "dashed") +
-  stat_qq_point(color = "steelblue") +
-  labs(title = "Q-Q Plot of Model Residuals",
-       x = "Theoretical Quantiles", y = "Standardized Residuals") +
-  theme_bw()
-
-
-
 fit_CNS_all <- lm(log(value) ~ Genotype* treatment, data = CNS_prolif)   # add (1|animalID) only if animals still replicate here
 anova(fit_CNS_all)
 
 library(emmeans)
 emmeans(fit_CNS_all, ~ Genotype * treatment) |> pairs(adjust = "fdr")
 
-
-
-
-
-##################Stats########################################
-## Normality check
-
-ggplot(CNS_prolif, aes(sample = value)) +
-  stat_qq_point(color = "steelblue") +
-  stat_qq_line(color = "red", linetype = "dashed") +
-  labs(title = "Q-Q Plot: AUC Distribution",
-       x = "Theoretical Quantiles",
-       y = "Sample Quantiles")
-
-
-ggplot(CNS_prolif, aes(sample = value)) +
-  stat_qq(color = "steelblue") +
-  stat_qq_line(color = "red", linetype = "dashed") +
-  facet_wrap(~treatment, scales = "free_y") +
-  labs(title = "Q-Q Plot by Treatment")
 
 
 # Data by treatment is NOT normally distributed 
