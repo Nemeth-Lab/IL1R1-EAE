@@ -327,48 +327,34 @@ s1a
 ```{r S1b AUC Stats}
 
 ## Normality check
-fit <- lm(AUC ~ Genotype, data = auc_individual)
+fitAUC <- lm(AUC ~ Genotype, data = auc_individual)
 
-print(fit)
+print(fitAUC)
 
-resid_df <- tibble(
-  fitted   = fitted(fit),
-  resid    = resid(fit),
-  std_resid = rstandard(fit),      # standardized; better for spotting outliers
+resid_dfAUC <- tibble(
+  fitted   = fitted(fitAUC),
+  resid    = resid(fitAUC),
+  std_resid = rstandard(fitAUC),      # standardized; better for spotting outliers
   genotype = auc_individual$Genotype
 )
 
 install.packages("qqplotr")
 library(qqplotr)
 
-ggplot(resid_df, aes(x = fitted, y = resid)) +
+ggplot(resid_dfAUC, aes(x = fitted, y = resid)) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
   geom_point(color = "steelblue", alpha = 0.7) +
   labs(title = "Residuals vs Fitted",
        x = "Fitted (group mean)", y = "Residual") +
   theme_bw()
 
-ggplot(resid_df, aes(sample = std_resid)) +
+ggplot(resid_dfAUC, aes(sample = std_resid)) +
   stat_qq_band(alpha = 0.3, fill = "steelblue") +
   stat_qq_line(color = "red", linetype = "dashed") +
   stat_qq_point(color = "steelblue") +
   labs(title = "Q-Q Plot of Model Residuals",
        x = "Theoretical Quantiles", y = "Standardized Residuals") +
   theme_bw()
-
-ggplot(auc_individual, aes(sample = AUC)) +
-  stat_qq_point(color = "steelblue") +
-  stat_qq_line(color = "red", linetype = "dashed") +
-  labs(title = "Q-Q Plot: AUC Distribution",
-       x = "Theoretical Quantiles",
-       y = "Sample Quantiles")
-
-
-ggplot(auc_individual, aes(sample = AUC)) +
-  stat_qq(color = "steelblue") +
-  stat_qq_line(color = "red", linetype = "dashed") +
-  facet_wrap(~Genotype, scales = "free_y") +
-  labs(title = "Q-Q Plot by Genotype")
 
 # data is not normal!
 
@@ -468,19 +454,34 @@ s1b
 
 ## Normality check
 
-ggplot(onsetday, aes(sample = Day_of_Onset)) +
-  stat_qq(color = "steelblue") +
-  stat_qq_line(color = "red", linetype = "dashed") +
-  labs(title = "Q-Q Plot: AUC Distribution",
-       x = "Theoretical Quantiles",
-       y = "Sample Quantiles")
+fitonset <- lm(Day_of_Onset ~ Genotype, data = onsetday)
 
+print(fitonset)
 
-ggplot(onsetday, aes(sample = Day_of_Onset)) +
-  stat_qq(color = "steelblue") +
+resid_dfonset <- tibble(
+  fitted   = fitted(fitonset),
+  resid    = resid(fitonset),
+  std_resid = rstandard(fitonset),      # standardized; better for spotting outliers
+  genotype = onsetday$Genotype
+)
+
+#install.packages("qqplotr")
+library(qqplotr)
+
+ggplot(resid_dfonset, aes(x = fitted, y = resid)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
+  geom_point(color = "steelblue", alpha = 0.7) +
+  labs(title = "Residuals vs Fitted",
+       x = "Fitted (group mean)", y = "Residual") +
+  theme_bw()
+
+ggplot(resid_dfonset, aes(sample = std_resid)) +
+  stat_qq_band(alpha = 0.3, fill = "steelblue") +
   stat_qq_line(color = "red", linetype = "dashed") +
-  facet_wrap(~Genotype, scales = "free_y") +
-  labs(title = "Q-Q Plot by Genotype")
+  stat_qq_point(color = "steelblue") +
+  labs(title = "Q-Q Plot of Model Residuals",
+       x = "Theoretical Quantiles", y = "Standardized Residuals") +
+  theme_bw()
 
 # data is not normal!
 
@@ -489,8 +490,6 @@ ggplot(onsetday, aes(sample = Day_of_Onset)) +
 # Kruskal Wallis Test
 
 library(FSA)
-
-
 
 library(agricolae)
 library(dunn.test)
@@ -506,7 +505,7 @@ print(kruskal_result_onset)
 Onsetdunn_result <- dunn.test(
   x    = onsetday$Day_of_Onset,
   g    = onsetday$Genotype,
-  method = "Bonferroni",      # Benjamini-Hochberg
+  method = "Bonferroni",      
   alph = 0.05,
   list = TRUE
 )
@@ -1461,9 +1460,9 @@ ggsave(here( "figures", "Supplement",
 
 ```
 
-# Figure 1
+# Figure 1 - Endothelial IL1r1 (Stats in Supp Fig 1)
 
-## Figure 1a - Clinical Scores Endothelial Lines
+## Figure 1a - Clinical Scores Endothelial Lines 
 
 ```{r Fig1a - Endothelial Scores}
 library(ggplot2)
@@ -1754,11 +1753,11 @@ ggsave(here( "figures", "Main",
 
 
 
-# Figure 2 - Non Endothelial
+# Figure 2 - Non Endothelial IL-1r1 (Stats in Supp Fig 1)
 
-## Figure 2a - Clinical Scores non-Endothelial Lines
+## Figure 2a - Clinical Scores non-Endothelial Lines 
 
-```{r Fig2a - Non-Endothelial Scores}
+```{r Fig2a - Non-Endothelial Scores }
 library(ggplot2)
 
 #Figure S1a - ALL Scores
@@ -2036,7 +2035,7 @@ ggsave(here( "figures", "Main",
 
 
 
-# Figure 3 
+# Figure 3 - Cell proliferation
 
 ## Figure 3a - ALL Proliferation Spleen
 ```{r Scores Data tidying}
@@ -2503,49 +2502,6 @@ ggplot(resid_CNS, aes(sample = std_resid)) +
        x = "Theoretical Quantiles", y = "Standardized Residuals") +
   theme_bw()
 
-##log transform of data
-fit_cns <- lm(log(value) ~ Genotype * treatment, data = CNS_prolif)
-
-anova(fit_cns)
-
-emmeans(fit_cns, ~ Genotype * treatment) |> pairs(adjust = "tukey")
-
-
-resid_cns <- tibble(
-  fitted    = fitted(fit_cns),
-  resid     = resid(fit_cns),
-  std_resid = rstandard(fit_cns),
-  Genotype  = CNS_prolif$Genotype,
-  treatment = CNS_prolif$treatment   
-)
-
-
-ggplot(resid_cns, aes(sample = std_resid)) +
-  stat_qq_band(alpha = 0.3, fill = "steelblue") +
-  stat_qq_line(color = "red", linetype = "dashed") +
-  stat_qq_point(color = "steelblue") +
-  labs(title = "Q-Q Plot of Model Residuals",
-       x = "Theoretical Quantiles", y = "Standardized Residuals") +
-  theme_bw()
-
-plot(fit_cns, which = 3)   # scale-location; flat line = equal variance
-
-ggplot(resid_cns, aes(fitted, resid)) +
-  geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
-  geom_point(color = "steelblue", alpha = 0.7) +
-  facet_wrap(~ Genotype) +
-  theme_bw()
-
-
-
-fit_CNS_all <- lm(log(value) ~ Genotype* treatment, data = CNS_prolif)   # add (1|animalID) only if animals still replicate here
-anova(fit_CNS_all)
-
-library(emmeans)
-emmeans(fit_CNS_all, ~ Genotype * treatment) |> pairs(adjust = "fdr")
-
-
-
 # Data by treatment is NOT normally distributed 
 
 ################################# 
@@ -2714,7 +2670,7 @@ ggsave(here( "figures", "Main",
 ```
 
 
-# Figure 4
+# Figure 4 - T cell and endothelial Il1r1
 
 ## Figure 4a - Double Cre Scores
 
@@ -2842,7 +2798,7 @@ dunn_resultAUCDC <- dunn.test(
   list = TRUE
 )
 
-dunn_resultDC = dunn_resultDC %>% 
+dunn_resultAUCDC = dunn_resultAUCDC %>% 
   as.data.frame()
 
 
@@ -2850,8 +2806,8 @@ library(multcompView)
 library(multcomp)
 # Extract p-values and name them correctly for multcompView
 # multcompView needs names in format "Group1-Group2"
-pvals_DCAUC <- dunn_resultDC$P.adjusted
-names(pvals_DCAUC) <- gsub(" - ", "-", dunn_resultDC$comparisons)
+pvals_DCAUC <- dunn_resultAUCDC$P.adjusted
+names(pvals_DCAUC) <- gsub(" - ", "-", dunn_resultAUCDC$comparisons)
 
 # Generate compact letter display
 letters_DC <- multcompLetters(pvals_DCAUC, threshold = 0.05)
