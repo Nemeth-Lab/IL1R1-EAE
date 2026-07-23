@@ -287,7 +287,7 @@ pd_Summary= peakday %>%
     n = n(),
         .groups = "drop")
 
-
+pd_Summary
 
 ```
 
@@ -2336,6 +2336,18 @@ emmeans(fit_mog_all, ~ Genotype * treatment) |> pairs(adjust = "fdr")
 ```
 
 ```{r}
+
+#### Summary Stats#####
+
+Summary_SPL_prolif = SPL_prolif %>% 
+  group_by(Genotype, treatment) %>%
+  summarize(
+    mean_index = mean(value),
+    sd_index = sd(value),
+    n = n(),
+    SEM_index = sd_index/sqrt(n())
+  )
+
 ##########Aligned Rank Transform###############################################
 ## for conducting nonparametric analyses of variance on factorial models######
 
@@ -2678,7 +2690,6 @@ ggsave(here( "figures", "Main",
 
 ```{r Cohort 17 scores}
 
-
 #Summarize the data of clinical scores by Genotype
 DC_sum_df = DC_df %>%
   mutate(Score = as.numeric(Score)) %>%
@@ -2748,6 +2759,24 @@ DC_auc_all = DC_auc_individual %>%
     n = n(),
     
     .groups = "drop")
+
+DC_peakday_summary = DCpeakday %>%
+   group_by(Genotype) %>%
+  summarize( 
+    meanpeakday = mean(Peak_day), 
+    sdpeakday = sd(Peak_day), 
+    SEM_peakday = sdpeakday/sqrt(n()),
+    n = n(),
+    
+    .groups = "drop")
+
+
+```
+
+```{r DC summary stats}
+Summary_DC_AUC = DC_sum_df %>%
+  group_by(Genotype)
+
 
 ```
 
