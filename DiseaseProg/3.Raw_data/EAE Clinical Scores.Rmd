@@ -47,6 +47,7 @@ library(here)
 library(dunn.test)
 library(logistf)
 library(cowplot)
+library(ARTool)
 ```
 
 ```{r Import the Data}
@@ -2171,7 +2172,7 @@ maxAUCprolif = auc_prolif %>%
   as_tibble()
 
 # Creates means, SD, and SEM for AUC by Genotype
-
+# Summary stats for AUC Fig 3
 auc_prolif_all = auc_prolif %>%
    group_by(Genotype) %>%
   summarize( 
@@ -3402,5 +3403,1007 @@ ggsave(here( "figures", "Main",
        dpi    = 300,
        units  = "in"
 )
+
+```
+
+
+
+# Master Excel workbook containing all animal-level data for all figures 
+
+## Prepare fig 4 data 
+
+```{r}
+# Figure 4 prerequisite statistical-test objects
+
+# AUC dataset used in the original Figure 4 test
+DC_auc_individual1 <- DC_auc_individual %>%
+  mutate(
+    Genotype = str_remove(Genotype, "-")
+  )
+
+# Overall AUC test
+DCauckrusk <- kruskal.test(
+  AUC ~ Genotype,
+  data = DC_auc_individual1
+)
+
+
+# Overall onset-day test
+DCOnsetkrusk <- kruskal.test(
+  Day_of_Onset ~ Genotype,
+  data = DConsetday
+)
+
+
+# Peak-score dataset used in the original Figure 4 test
+DCpeakday1 <- DCpeakday %>%
+  mutate(
+    Genotype = str_remove(Genotype, "-")
+  )
+
+# Overall peak-score test
+kruskal_result_peakscoreDC <- kruskal.test(
+  Peak_score ~ Genotype,
+  data = DCpeakday1
+)
+
+# Overall peak-day test
+kruskal_result_peakdayDC <- kruskal.test(
+  Peak_day ~ Genotype,
+  data = DCpeakday1
+)
+```
+
+## Workbook 
+
+```{r}
+
+library(tidyverse)
+library(openxlsx)
+library(here)
+
+
+
+# Helper functions
+
+# Convert a Kruskal-Wallis result into a table
+make_kruskal_table <- function(result, outcome) {
+
+  data.frame(
+    Outcome = outcome,
+    Test = "Kruskal-Wallis",
+    Comparison = "Overall genotype effect",
+    Statistic_Type = "Chi-squared",
+    Statistic = unname(result$statistic),
+    DF = unname(result$parameter),
+    Raw_p = result$p.value,
+    Adjustment = NA,
+    Adjusted_p = NA
+  )
+}
+
+
+# Convert a Dunn test into a pairwise-comparison table
+make_dunn_table <- function(result, outcome, adjustment) {
+
+  data.frame(
+    Outcome = outcome,
+    Test = "Dunn pairwise test",
+    Comparison = result$comparisons,
+    Statistic_Type = "Z",
+    Statistic = result$Z,
+    Raw_p = result$P,
+    Adjustment = adjustment,
+    Adjusted_p = result$P.adjusted
+  )
+}
+
+
+# Convert emmeans pairwise results into a clean table
+make_emmeans_table <- function(
+    raw_result,
+    adjusted_result,
+    outcome,
+    test_name,
+    adjustment) {
+
+  raw_df <- as.data.frame(raw_result)
+  adjusted_df <- as.data.frame(adjusted_result)
+
+  # Identify the statistic column
+  statistic_column <- intersect(
+    c("z.ratio", "t.ratio", "F.ratio"),
+    names(adjusted_df)
+  )[1]
+
+  statistic_type <- case_when(
+    statistic_column == "z.ratio" ~ "Z",
+    statistic_column == "t.ratio" ~ "t",
+    statistic_column == "F.ratio" ~ "F",
+    TRUE ~ NA_character_
+  )
+
+  # Identify the effect-size column, if present
+  effect_column <- intersect(
+    c("odds.ratio", "ratio", "estimate"),
+    names(adjusted_df)
+  )[1]
+
+  output <- data.frame(
+    Outcome = outcome,
+    Test = test_name,
+    Comparison = adjusted_df$contrast,
+    Statistic_Type = statistic_type,
+    Statistic = adjusted_df[[statistic_column]],
+    Raw_p = raw_df$p.value[
+      match(adjusted_df$contrast, raw_df$contrast)
+    ],
+    Adjustment = adjustment,
+    Adjusted_p = adjusted_df$p.value
+  )
+
+  if (!is.na(effect_column)) {
+    output$Effect_Size <- adjusted_df[[effect_column]]
+    output$Effect_Size_Type <- effect_column
+  }
+
+  output
+}
+
+
+# Convert ART pairwise results into a clean table
+make_art_pairwise_table <- function(
+    raw_result,
+    adjusted_result,
+    outcome,
+    adjustment = "Benjamini-Hochberg") {
+
+  raw_df <- as.data.frame(summary(raw_result))
+  adjusted_df <- as.data.frame(summary(adjusted_result))
+
+  data.frame(
+    Outcome = outcome,
+    Test = "Aligned Rank Transform pairwise comparison",
+    Comparison = adjusted_df$contrast,
+    Statistic_Type = "t",
+    Statistic = adjusted_df$t.ratio,
+    DF = adjusted_df$df,
+    Raw_p = raw_df$p.value[
+      match(adjusted_df$contrast, raw_df$contrast)
+    ],
+    Adjustment = adjustment,
+    Adjusted_p = adjusted_df$p.value
+  )
+}
+
+
+# Convert ART ANOVA results into a table
+make_art_anova_table <- function(model, outcome) {
+
+  art_table <- as.data.frame(anova(model))
+
+  data.frame(
+    Outcome = outcome,
+    Test = "Aligned Rank Transform ANOVA",
+    Effect = rownames(art_table),
+    Statistic_Type = "F",
+    Statistic = art_table$F,
+    Numerator_DF = art_table$Df,
+    Denominator_DF = art_table$Df.res,
+    Raw_p = art_table$`Pr(>F)`,
+    Adjustment = NA,
+    Adjusted_p = NA,
+    row.names = NULL
+  )
+}
+
+
+# Write one labeled section into an Excel sheet
+write_section <- function(
+    workbook,
+    sheet,
+    title,
+    data,
+    start_row) {
+
+  writeData(
+    workbook,
+    sheet,
+    title,
+    startRow = start_row,
+    startCol = 1
+  )
+
+  addStyle(
+    workbook,
+    sheet,
+    section_title_style,
+    rows = start_row,
+    cols = 1,
+    gridExpand = TRUE
+  )
+
+  writeData(
+    workbook,
+    sheet,
+    data,
+    startRow = start_row + 1,
+    startCol = 1,
+    headerStyle = header_style,
+    borders = "rows"
+  )
+
+  start_row + nrow(data) + 4
+}
+
+
+
+#  FIGURE S1: wide summary statistics
+
+
+S1_summary_wide <- auc_individual %>%
+  full_join(
+    onsetday,
+    by = c("AnimalID", "Genotype", "Cohort")
+  ) %>%
+  full_join(
+    peakday,
+    by = c("AnimalID", "Genotype", "Cohort")
+  ) %>%
+  group_by(Genotype) %>%
+  summarise(
+    n = n(),
+
+    AUC_Mean = mean(AUC, na.rm = TRUE),
+    AUC_SD = sd(AUC, na.rm = TRUE),
+    AUC_SEM = AUC_SD / sqrt(n()),
+
+    Onset_Day_Mean = mean(Day_of_Onset, na.rm = TRUE),
+    Onset_Day_SD = sd(Day_of_Onset, na.rm = TRUE),
+    Onset_Day_SEM = Onset_Day_SD / sqrt(n()),
+
+    Number_Developed = sum(ifOnset, na.rm = TRUE),
+    Incidence_Percent = mean(ifOnset, na.rm = TRUE) * 100,
+
+    Peak_Score_Mean = mean(Peak_score, na.rm = TRUE),
+    Peak_Score_SD = sd(Peak_score, na.rm = TRUE),
+    Peak_Score_SEM = Peak_Score_SD / sqrt(n()),
+
+    Peak_Day_Mean = mean(Peak_day, na.rm = TRUE),
+    Peak_Day_SD = sd(Peak_day, na.rm = TRUE),
+    Peak_Day_SEM = Peak_Day_SD / sqrt(n()),
+
+    Number_of_Cohorts = n_distinct(Cohort),
+
+    .groups = "drop"
+  )
+
+
+# Figure S1 overall tests
+S1_overall_tests <- bind_rows(
+  make_kruskal_table(
+    kruskal_result_AUC,
+    "AUC"
+  ),
+  make_kruskal_table(
+    kruskal_result_onset,
+    "Day of disease onset"
+  ),
+  make_kruskal_table(
+    kruskal_result_peakscore,
+    "Peak disease score"
+  ),
+  make_kruskal_table(
+    kruskal_result_peakday,
+    "Day of peak score"
+  )
+)
+
+
+# Figure S1 Dunn pairwise comparisons
+S1_pairwise_dunn <- bind_rows(
+  make_dunn_table(
+    AUCdunn_result,
+    "AUC",
+    "Bonferroni"
+  ),
+  make_dunn_table(
+    Onsetdunn_result,
+    "Day of disease onset",
+    "Bonferroni"
+  ),
+  make_dunn_table(
+    Peakscoredunn_result,
+    "Peak disease score",
+    "Bonferroni"
+  ),
+  make_dunn_table(
+    Peakdaydunn_result,
+    "Day of peak score",
+    "Bonferroni"
+  )
+)
+
+
+# Figure S1 incidence comparisons
+S1_incidence_emmeans <- emmeans(
+  model_full,
+  ~ Genotype,
+  type = "response"
+)
+
+S1_incidence_raw <- pairs(
+  S1_incidence_emmeans,
+  adjust = "none",
+  type = "response"
+)
+
+S1_incidence_adjusted <- pairs(
+  S1_incidence_emmeans,
+  adjust = "bonferroni",
+  type = "response"
+)
+
+S1_incidence_pairwise <- make_emmeans_table(
+  raw_result = S1_incidence_raw,
+  adjusted_result = S1_incidence_adjusted,
+  outcome = "EAE incidence",
+  test_name = "Firth logistic regression pairwise comparison",
+  adjustment = "Bonferroni"
+)
+
+
+# Preserve the complete Firth model-comparison output
+
+# Run the Firth logistic-regression model comparison
+S1_incidence_test <- anova(
+  model_null,
+  model_full
+)
+
+# Extract its results into a regular dataframe
+S1_incidence_overall <- data.frame(
+  Outcome = "EAE incidence",
+  Test = "Firth penalized likelihood-ratio test",
+  Comparison = "Null model vs genotype model",
+  Statistic_Type = "Chi-squared",
+  Statistic = S1_incidence_test$chisq,
+  DF = S1_incidence_test$df,
+  Raw_p = S1_incidence_test$pval,
+  Adjustment = NA_character_,
+  Adjusted_p = NA_real_
+)
+
+
+# FIGURE S2: wide summary statistics
+
+
+S2_summary_wide <- auc_individual_geno %>%
+  full_join(
+    onsetday_geno,
+    by = c("animalID", "Genotype")
+  ) %>%
+  full_join(
+    peakday_geno,
+    by = c("animalID", "Genotype")
+  ) %>%
+  group_by(Genotype) %>%
+  summarise(
+    n = n(),
+
+    AUC_Mean = mean(AUC, na.rm = TRUE),
+    AUC_SD = sd(AUC, na.rm = TRUE),
+    AUC_SEM = AUC_SD / sqrt(n()),
+
+    Onset_Day_Mean = mean(Day_of_Onset, na.rm = TRUE),
+    Onset_Day_SD = sd(Day_of_Onset, na.rm = TRUE),
+    Onset_Day_SEM = Onset_Day_SD / sqrt(n()),
+
+    Number_Developed = sum(ifOnset, na.rm = TRUE),
+    Incidence_Percent = mean(ifOnset, na.rm = TRUE) * 100,
+
+    Peak_Score_Mean = mean(Peak_score, na.rm = TRUE),
+    Peak_Score_SD = sd(Peak_score, na.rm = TRUE),
+    Peak_Score_SEM = Peak_Score_SD / sqrt(n()),
+
+    Peak_Day_Mean = mean(Peak_day, na.rm = TRUE),
+    Peak_Day_SD = sd(Peak_day, na.rm = TRUE),
+    Peak_Day_SEM = Peak_Day_SD / sqrt(n()),
+
+    .groups = "drop"
+  )
+
+
+# S2 used Kruskal-Wallis tests
+S2_overall_tests <- bind_rows(
+  make_kruskal_table(
+    kruskal_result_AUC_geno,
+    "AUC"
+  ),
+  make_kruskal_table(
+    kruskal_result_onset_geno,
+    "Day of disease onset"
+  ),
+  make_kruskal_table(
+    kruskal_result_peakscoregeno,
+    "Peak disease score"
+  ),
+  make_kruskal_table(
+    kruskal_result_peakdaygeno,
+    "Day of peak score"
+  )
+)
+
+# S2 only compares two groups.
+# Therefore, the overall Kruskal-Wallis result is the group comparison.
+# No separate adjusted pairwise test was run in the original analysis.
+
+
+# FIGURE 3: wide summary statistics
+
+Figure3_AUC_summary <- auc_prolif %>%
+  group_by(Genotype) %>%
+  summarise(
+    AUC_n = n(),
+    AUC_Mean = mean(AUC, na.rm = TRUE),
+    AUC_SD = sd(AUC, na.rm = TRUE),
+    AUC_SEM = AUC_SD / sqrt(AUC_n),
+    .groups = "drop"
+  )
+
+
+Figure3_SPL_summary <- SPL_prolif %>%
+  group_by(Genotype, treatment) %>%
+  summarise(
+    n = n(),
+    Mean = mean(value, na.rm = TRUE),
+    SD = sd(value, na.rm = TRUE),
+    SEM = SD / sqrt(n),
+    .groups = "drop"
+  ) %>%
+  pivot_wider(
+    names_from = treatment,
+    values_from = c(n, Mean, SD, SEM),
+    names_glue = "Spleen_{treatment}_{.value}"
+  )
+
+
+Figure3_CNS_summary <- CNS_prolif %>%
+  group_by(Genotype, treatment) %>%
+  summarise(
+    n = n(),
+    Mean = mean(value, na.rm = TRUE),
+    SD = sd(value, na.rm = TRUE),
+    SEM = SD / sqrt(n),
+    .groups = "drop"
+  ) %>%
+  pivot_wider(
+    names_from = treatment,
+    values_from = c(n, Mean, SD, SEM),
+    names_glue = "CNS_{treatment}_{.value}"
+  )
+
+
+Figure3_summary_wide <- Figure3_AUC_summary %>%
+  full_join(
+    Figure3_SPL_summary,
+    by = "Genotype"
+  ) %>%
+  full_join(
+    Figure3_CNS_summary,
+    by = "Genotype"
+  ) %>%
+  arrange(Genotype)
+
+
+# Figure 3 AUC overall and pairwise results
+Figure3_AUC_overall <- make_kruskal_table(
+  kruskal_prolif_AUC,
+  "Clinical-score AUC"
+)
+
+Figure3_AUC_pairwise <- make_dunn_table(
+  AUCprolifdunn_result,
+  "Clinical-score AUC",
+  "Benjamini-Hochberg"
+)
+
+
+# Recreate unadjusted ART comparisons only to obtain raw p-values
+ph_SPL_raw <- art.con(
+  model_SPL,
+  formula = "Genotype:treatment",
+  adjust = "none"
+)
+
+ph_CNS_raw <- art.con(
+  model_CNS,
+  formula = "Genotype:treatment",
+  adjust = "none"
+)
+
+
+# Figure 3 overall ART tests
+Figure3_ART_overall <- bind_rows(
+  make_art_anova_table(
+    model_SPL,
+    "Spleen stimulation index"
+  ),
+  make_art_anova_table(
+    model_CNS,
+    "CNS stimulation index"
+  )
+)
+
+
+# Figure 3 ART pairwise comparisons
+Figure3_ART_pairwise <- bind_rows(
+  make_art_pairwise_table(
+    raw_result = ph_SPL_raw,
+    adjusted_result = ph_SPL,
+    outcome = "Spleen stimulation index",
+    adjustment = "Benjamini-Hochberg"
+  ),
+  make_art_pairwise_table(
+    raw_result = ph_CNS_raw,
+    adjusted_result = ph_CNS,
+    outcome = "CNS stimulation index",
+    adjustment = "Benjamini-Hochberg"
+  )
+)
+
+
+
+# FIGURE 4: wide summary statistics
+
+
+Figure4_summary_wide <- DC_auc_individual %>%
+  full_join(
+    DConsetday,
+    by = c("AnimalID", "Genotype", "Cohort")
+  ) %>%
+  full_join(
+    DCpeakday,
+    by = c("AnimalID", "Genotype", "Cohort")
+  ) %>%
+  group_by(Genotype) %>%
+  summarise(
+    n = n(),
+
+    AUC_Mean = mean(AUC, na.rm = TRUE),
+    AUC_SD = sd(AUC, na.rm = TRUE),
+    AUC_SEM = AUC_SD / sqrt(n()),
+
+    Onset_Day_Mean = mean(Day_of_Onset, na.rm = TRUE),
+    Onset_Day_SD = sd(Day_of_Onset, na.rm = TRUE),
+    Onset_Day_SEM = Onset_Day_SD / sqrt(n()),
+
+    Number_Developed = sum(ifOnset, na.rm = TRUE),
+    Incidence_Percent = mean(ifOnset, na.rm = TRUE) * 100,
+
+    Peak_Score_Mean = mean(Peak_score, na.rm = TRUE),
+    Peak_Score_SD = sd(Peak_score, na.rm = TRUE),
+    Peak_Score_SEM = Peak_Score_SD / sqrt(n()),
+
+    Peak_Day_Mean = mean(Peak_day, na.rm = TRUE),
+    Peak_Day_SD = sd(Peak_day, na.rm = TRUE),
+    Peak_Day_SEM = Peak_Day_SD / sqrt(n()),
+
+    .groups = "drop"
+  )
+
+
+# Figure 4 overall tests
+Figure4_overall_tests <- bind_rows(
+  make_kruskal_table(
+    DCauckrusk,
+    "AUC"
+  ),
+  make_kruskal_table(
+    DCOnsetkrusk,
+    "Day of disease onset"
+  ),
+  make_kruskal_table(
+    kruskal_result_peakscoreDC,
+    "Peak disease score"
+  ),
+  make_kruskal_table(
+    kruskal_result_peakdayDC,
+    "Day of peak score"
+  )
+)
+
+
+# Figure 4 Dunn pairwise comparisons
+Figure4_pairwise_dunn <- bind_rows(
+  make_dunn_table(
+    dunn_resultAUCDC,
+    "AUC",
+    "Benjamini-Hochberg"
+  ),
+  make_dunn_table(
+    dunn_resultDCONSET,
+    "Day of disease onset",
+    "Benjamini-Hochberg"
+  ),
+  make_dunn_table(
+    Peakscoredunn_resultDC,
+    "Peak disease score",
+    "Benjamini-Hochberg"
+  ),
+  make_dunn_table(
+    Peakdaydunn_resultDC,
+    "Day of peak score",
+    "Benjamini-Hochberg"
+  )
+) %>%
+  mutate(
+    Comparison = str_replace_all(
+      Comparison,
+      "SlcoCD",
+      "Slco-CD"
+    )
+  )
+
+
+# Figure 4 incidence comparisons
+
+# Run the Figure 4 Firth model comparison
+Figure4_incidence_test <- anova(
+  model_nullDC,
+  model_fullDC
+)
+
+# Extract its results into a regular dataframe
+Figure4_incidence_overall <- data.frame(
+  Outcome = "EAE incidence",
+  Test = "Firth penalized likelihood-ratio test",
+  Comparison = "Null model vs genotype model",
+  Statistic_Type = "Chi-squared",
+  Statistic = Figure4_incidence_test$chisq,
+  DF = Figure4_incidence_test$df,
+  Raw_p = Figure4_incidence_test$pval,
+  Adjustment = NA_character_,
+  Adjusted_p = NA_real_
+)
+
+
+
+# Create and format workbook
+
+
+wb <- createWorkbook()
+
+
+# Workbook styles
+
+# Workbook styles
+
+title_style <- createStyle(
+  fontSize = 16,
+  fontColour = "#FFFFFF",
+  fgFill = "#1F4E78",
+  textDecoration = "bold",
+  halign = "center",
+  valign = "center"
+)
+
+section_title_style <- createStyle(
+  fontSize = 12,
+  fontColour = "#FFFFFF",
+  fgFill = "#5B9BD5",
+  textDecoration = "bold"
+)
+
+header_style <- createStyle(
+  fontColour = "#FFFFFF",
+  fgFill = "#4472C4",
+  textDecoration = "bold",
+  halign = "center",
+  valign = "center",
+  wrapText = TRUE,
+  border = "Bottom"
+)
+
+number_style <- createStyle(
+  numFmt = "0.0000"
+)
+
+# Add the four requested sheets
+addWorksheet(wb, "Figure S1")
+addWorksheet(wb, "Figure S2")
+addWorksheet(wb, "Figure 3")
+addWorksheet(wb, "Figure 4")
+
+
+# Write Figure S1 sheet
+
+
+mergeCells(wb, "Figure S1", cols = 1:8, rows = 1)
+
+writeData(
+  wb,
+  "Figure S1",
+  "FIGURE S1 — SUMMARY STATISTICS AND STATISTICAL TESTS",
+  startRow = 1,
+  startCol = 1
+)
+
+addStyle(
+  wb,
+  "Figure S1",
+  title_style,
+  rows = 1,
+  cols = 1:8,
+  gridExpand = TRUE
+)
+
+next_row <- 3
+
+next_row <- write_section(
+  wb,
+  "Figure S1",
+  "Wide Summary Statistics",
+  S1_summary_wide,
+  next_row
+)
+
+next_row <- write_section(
+  wb,
+  "Figure S1",
+  "Overall Kruskal-Wallis Tests",
+  S1_overall_tests,
+  next_row
+)
+
+next_row <- write_section(
+  wb,
+  "Figure S1",
+  "Dunn Pairwise Comparisons",
+  S1_pairwise_dunn,
+  next_row
+)
+
+next_row <- write_section(
+  wb,
+  "Figure S1",
+  "Incidence Model Comparison",
+  S1_incidence_overall,
+  next_row
+)
+
+write_section(
+  wb,
+  "Figure S1",
+  "Incidence Pairwise Comparisons",
+  S1_incidence_pairwise,
+  next_row
+)
+
+
+
+# Write Figure S2 sheet
+
+
+mergeCells(wb, "Figure S2", cols = 1:8, rows = 1)
+
+writeData(
+  wb,
+  "Figure S2",
+  "FIGURE S2 — SUMMARY STATISTICS AND STATISTICAL TESTS",
+  startRow = 1,
+  startCol = 1
+)
+
+addStyle(
+  wb,
+  "Figure S2",
+  title_style,
+  rows = 1,
+  cols = 1:8,
+  gridExpand = TRUE
+)
+
+next_row <- 3
+
+next_row <- write_section(
+  wb,
+  "Figure S2",
+  "Wide Summary Statistics",
+  S2_summary_wide,
+  next_row
+)
+
+write_section(
+  wb,
+  "Figure S2",
+  "Overall Kruskal-Wallis Tests",
+  S2_overall_tests,
+  next_row
+)
+
+
+
+# Write Figure 3 sheet
+
+
+mergeCells(wb, "Figure 3", cols = 1:8, rows = 1)
+
+writeData(
+  wb,
+  "Figure 3",
+  "FIGURE 3 — SUMMARY STATISTICS AND STATISTICAL TESTS",
+  startRow = 1,
+  startCol = 1
+)
+
+addStyle(
+  wb,
+  "Figure 3",
+  title_style,
+  rows = 1,
+  cols = 1:8,
+  gridExpand = TRUE
+)
+
+next_row <- 3
+
+next_row <- write_section(
+  wb,
+  "Figure 3",
+  "Wide Summary Statistics",
+  Figure3_summary_wide,
+  next_row
+)
+
+next_row <- write_section(
+  wb,
+  "Figure 3",
+  "AUC Overall Kruskal-Wallis Test",
+  Figure3_AUC_overall,
+  next_row
+)
+
+next_row <- write_section(
+  wb,
+  "Figure 3",
+  "AUC Dunn Pairwise Comparisons",
+  Figure3_AUC_pairwise,
+  next_row
+)
+
+next_row <- write_section(
+  wb,
+  "Figure 3",
+  "Spleen and CNS ART Overall Tests",
+  Figure3_ART_overall,
+  next_row
+)
+
+write_section(
+  wb,
+  "Figure 3",
+  "Spleen and CNS ART Pairwise Comparisons",
+  Figure3_ART_pairwise,
+  next_row
+)
+
+
+
+#  Write Figure 4 sheet
+
+
+mergeCells(wb, "Figure 4", cols = 1:8, rows = 1)
+
+writeData(
+  wb,
+  "Figure 4",
+  "FIGURE 4 — SUMMARY STATISTICS AND STATISTICAL TESTS",
+  startRow = 1,
+  startCol = 1
+)
+
+addStyle(
+  wb,
+  "Figure 4",
+  title_style,
+  rows = 1,
+  cols = 1:8,
+  gridExpand = TRUE
+)
+
+next_row <- 3
+
+next_row <- write_section(
+  wb,
+  "Figure 4",
+  "Wide Summary Statistics",
+  Figure4_summary_wide,
+  next_row
+)
+
+next_row <- write_section(
+  wb,
+  "Figure 4",
+  "Overall Kruskal-Wallis Tests",
+  Figure4_overall_tests,
+  next_row
+)
+
+next_row <- write_section(
+  wb,
+  "Figure 4",
+  "Dunn Pairwise Comparisons",
+  Figure4_pairwise_dunn,
+  next_row
+)
+
+next_row <- write_section(
+  wb,
+  "Figure 4",
+  "Incidence Model Comparison",
+  Figure4_incidence_overall,
+  next_row
+)
+
+write_section(
+  wb,
+  "Figure 4",
+  "Incidence Pairwise Comparisons",
+  Figure4_incidence_pairwise,
+  next_row
+)
+
+
+
+# Final formatting
+
+
+for (sheet in names(wb)) {
+
+  freezePane(
+    wb,
+    sheet,
+    firstActiveRow = 3
+  )
+
+  setColWidths(
+    wb,
+    sheet,
+    cols = 1:30,
+    widths = "auto"
+  )
+
+  setRowHeights(
+    wb,
+    sheet,
+    rows = 1,
+    heights = 28
+  )
+}
+
+
+
+#  Save workbook
+
+
+dir.create(
+  here("5.Analysis"),
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+
+output_file <- here(
+  "5.Analysis",
+  "EAE_Figure_Summary_Statistics_and_Tests.xlsx"
+)
+
+saveWorkbook(
+  wb,
+  output_file,
+  overwrite = TRUE
+)
+
+output_file
 
 ```
