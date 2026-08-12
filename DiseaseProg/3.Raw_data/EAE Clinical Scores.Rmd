@@ -82,7 +82,7 @@ df1 = df %>%
 
 ```
 
-# Set genotype to color and format
+# Paper themes (Genotype colors, labels, and graph theme)
 
 ```{r Set Genotypes as colors and labels}
 
@@ -110,6 +110,36 @@ genotype_labels <- c(
   "G_r" = expression(italic("Il1r1")^"GR/r")
   
 )
+
+genotype_labels <- list(
+  "WT"       = expression(bold("WT")),
+  "rr"       = expression(bolditalic("Il1r1")^bold("r/r")),
+  "Tie"      = expression(bolditalic("Tie2Cre-Il1r1")^bold("r/r")),
+  "Tie2flox" = expression(bolditalic("Tie2Cre-Il1r1")^bold("fl/fl")),
+  "GR"       = expression(bolditalic("Il1r1")^bold("GR/GR")),
+  "Vglut"    = expression(bolditalic("Vglut2Cre-Il1r1")^bold("r/r")),
+  "Slco"     = expression(bolditalic("Slco1c1-iCre-Il1r1")^bold("r/r")),
+  "Lysm"     = expression(bolditalic("LysmCre-Il1r1")^bold("r/r")),
+  "CXC"      = expression(bolditalic("Cx3Cr1Cre-Il1r1")^bold("r/r")),
+  "CamK"     = expression(bolditalic("CamKiiCre-Il1r1")^bold("r/r")),
+  "CD"       = expression(bolditalic("CD4Cre-Il1r1")^bold("r/r")),
+  "Slco-CD"  = expression(bolditalic("Slco1c1-iCre:CD4Cre-Il1r1")^bold("r/r")),
+  "G_r"      = expression(bolditalic("Il1r1")^bold("GR/r"))
+)
+
+theme_paper <- function(base_size = 12) {
+  theme_classic(base_size = base_size) +
+    theme(
+      axis.title   = element_text(size = 12, face = "bold", color = "black"),
+      axis.text    = element_text(size = 12, color = "black"),
+      legend.title = element_text(size = 12),
+      legend.text  = element_text(size = 12),
+      plot.title   = element_text(size = 12, face = "bold"),
+      axis.line    = element_line(linewidth = 1, color = "black"),
+      axis.ticks   = element_line(linewidth = 1, color = "black")
+    )
+}
+
 ```
 
 # Data tidying
@@ -316,7 +346,7 @@ s1a = ggplot(summary_df, aes(x = as.numeric(Day), y = MeanScore, group = Genotyp
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
 
-s1a
+s1a 
 ```
 
 
@@ -444,7 +474,8 @@ s1b = ggplot(auc_individual, aes(x = Genotype, y = AUC, fill = Genotype)) +
 
 
 
-s1b
+s1b 
+
 ```
 
 ##Figure S1c - ALL Onset Day
@@ -1496,6 +1527,13 @@ Fig1a
 cld_fig1b = cld_df %>%
   filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco"))
 
+geno_order <- c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")  
+
+auc_individual <- auc_individual %>%
+  mutate(Genotype = factor(Genotype, levels = geno_order))
+
+cld_fig1b<- cld_fig1b %>%
+  mutate(Genotype = factor(Genotype, levels = geno_order))
 
 Fig1b = auc_individual %>%
   filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")) %>%
@@ -1585,7 +1623,7 @@ Fig1d = onset_summary %>%
     labels = c("Did not develop EAE", "Developed EAE")
   ) +
   scale_y_continuous(
-    limits = c(0, 110),
+    limits = c(0, 100),
     labels = scales::percent_format(scale = 1), 
     expand = c(0,0.0005)
   ) +
@@ -1635,10 +1673,10 @@ Fig1e
 ```{r Fig1F}
 # Filter out any animals that never develop (i.e. peak score of Day1)
 filtpeakday_endo <- onsetday %>%
-  filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")) %>%
-  select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
+  dplyr::filter(Genotype %in% c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")) %>%
+   dplyr::select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
   left_join(
-    peakday %>% select(AnimalID, Peak_day, Peak_score),
+    peakday %>%  dplyr::select(AnimalID, Peak_day, Peak_score),
     by = "AnimalID"
   )
 
@@ -1709,7 +1747,9 @@ Fig1_grid <- plot_grid(
     legend.title = element_text(size = 12),
     legend.key.size = unit(0.8, "cm"),
     axis.text.y = element_text(size = 12), 
-    axis.title.y = element_text(size = 14)) + guides(color = guide_legend(ncol = 3)),
+    axis.title.y = element_text(size = 14),
+    axis.text.x = element_text(face= "bold", size = 18), 
+    axis.title.x = element_text(face= "bold", size = 18) ) + guides(color = guide_legend(ncol = 3)),
 #S1b
   Fig1b + theme(legend.position = "inside", 
               legend.position.inside = c(0.60, 0.90),
@@ -1927,9 +1967,9 @@ cld_fig2f = cld_df_pd %>%
 # Filter out any animals that never develop (i.e. peak score of Day1)
 filtpeakday_leuko <- onsetday %>%
   filter(Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD")) %>%
-  select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
+  dplyr::select(AnimalID, Genotype, Cohort, Day_of_Onset, ifOnset) %>%
   left_join(
-    peakday %>% select(AnimalID, Peak_day, Peak_score),
+    peakday %>% dplyr::select(AnimalID, Peak_day, Peak_score),
     by = "AnimalID"
   )
 
@@ -1956,10 +1996,10 @@ Fig2f
 ## Figure 2f.1 - Peak score Day (without non developers)
 ```{r peak score without non-developers fig2}
 filtpeakday_leuko_filt <- onsetday %>%
-  filter(Day_of_Onset < 55, Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD")) %>%
-  select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
+  dplyr::filter(Day_of_Onset < 55, Genotype %in% c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD")) %>%
+  dplyr::select(AnimalID, Genotype, Cohort, Day_of_Onset) %>%
   left_join(
-    peakday %>% select(AnimalID, Peak_day, Peak_score),
+    peakday %>% dplyr::select(AnimalID, Peak_day, Peak_score),
     by = "AnimalID"
   )
 
@@ -1975,7 +2015,7 @@ Fig2f1 = ggplot(filtpeakday_leuko_filt, aes(x = Genotype, y = Peak_day, fill = G
   theme(axis.text.x = element_blank(),axis.text.y = element_text(face = "bold"), axis.title.y = element_text(face = "bold"),axis.line = element_line(linewidth = 1)) +
   scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
   scale_color_manual(values = genotype_colors, labels = genotype_labels)
-
+Fig2f1
 ```
 
 
@@ -2517,7 +2557,14 @@ ggplot(resid_CNS, aes(sample = std_resid)) +
 # Data by treatment is NOT normally distributed 
 
 ################################# 
-
+Summary_CNS_prolif = CNS_prolif %>% 
+  group_by(Genotype, treatment) %>%
+  summarize(
+    mean_index = mean(value),
+    sd_index = sd(value),
+    n = n(),
+    SEM_index = sd_index/sqrt(n())
+  )
 ##########Aligned Rank Transform###############################################
 
 
@@ -2636,39 +2683,48 @@ Fig3_grid <- plot_grid(
   #s1a
   Fig3a + theme(
     legend.position = "inside", 
-    legend.position.inside = c(0.50, 0.90),
-    legend.text = element_text(size = 12),   # legend group labels
-    legend.title = element_text(size = 12),
-    legend.key.size = unit(0.8, "cm"),
-    axis.text.y = element_text(size = 12), 
-    axis.title.y = element_text(size = 14)) + guides(color = guide_legend(ncol = 3)),
+    legend.position.inside = c(0.35, 0.90),
+    legend.text = element_text(size = 18),   # legend group labels
+    legend.title = element_text(size = 18),
+    legend.key.size = unit(1.5, "cm"),
+    axis.text.y = element_text(size = 18), 
+    axis.title.y = element_text(size = 18), 
+    axis.text.x = element_text(face= "bold", size = 18), 
+                axis.title.x = element_text(face= "bold", size = 18)) + guides(color = guide_legend(ncol = 3)),
   #S1b
   Fig3b + theme(legend.position = "inside", 
-                legend.position.inside = c(0.60, 0.90),
-                legend.text = element_text(size = 12),   # legend group labels
-                legend.title = element_text(size = 12),
-                legend.key.size = unit(0.8, "cm"), 
-                axis.text.y = element_text(size = 12), 
-                axis.title.y = element_text(size = 14)) + guides(fill = guide_legend(ncol = 4)) , 
-  Fig3c + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
-  Fig3d + theme(legend.position = "right",
-                legend.text = element_text(size = 14),   # legend group labels
-                legend.title = element_text(size = 14),
+                legend.position.inside = c(0.55, 0.90), #left/right, up/down
+                legend.text = element_text(size = 18),   # legend group labels
+                legend.title = element_text(size = 18),
+                legend.key.size = unit(1.25, "cm"), 
+                axis.text.y = element_text(size = 18), 
+                axis.title.y = element_text(size = 18), 
+                ) + guides(fill = guide_legend(ncol = 4)) , 
+  Fig3c + theme(legend.position = "none", axis.text.y = element_text(size = 18), axis.title.y = element_text(size = 18), 
+                axis.text.x = element_text(face= "bold", size = 18), 
+                axis.title.x = element_text(face= "bold", size = 18)),
+  Fig3d + theme(legend.position = "inside",
+                legend.position.inside = c(.85, 1),
+                legend.text = element_text(size = 18),   # legend group labels
+                legend.title = element_text(size = 18),
                 legend.key.size = unit(1.5, "cm"),
-                axis.text.y = element_text(size = 14), 
-                axis.title.y = element_text(size = 14)), 
+                axis.text.y = element_text(face= "bold", size = 18), 
+                axis.title.y = element_text(face= "bold", size = 18), 
+                axis.text.x = element_text(face= "bold", size = 18), 
+                axis.title.x = element_text(face= "bold", size = 18)), 
   #Fig2e + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
   #Fig2f + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)), 
   #s1f1 + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
   ncol = 2,
   nrow = 2,
-  labels = c("A.","B.", "C.", "D.", "E.", "F.", "G."),
+  labels = c("A.","B.", "C.", "D."),
   label_size = 20, 
   label_x = -0.009,
   label_y = 1.001, 
   align = "hv", 
   axis = "tblr"
 )
+Fig3_grid 
 
 
 ggsave(here( "figures", "Main",
@@ -2679,6 +2735,7 @@ ggsave(here( "figures", "Main",
        dpi    = 300,
        units  = "in"
 )
+
 ```
 
 
