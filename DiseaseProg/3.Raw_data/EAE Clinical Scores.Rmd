@@ -29,6 +29,8 @@ output:
 #install.packages("FSA")
 #install.packages("logistf")
 install.packages("agricolae")
+install.packages("ARTool")
+install.packages(c("survival", "survminer"))
 ```
 
 # Load Libraries
@@ -48,6 +50,9 @@ library(dunn.test)
 library(logistf)
 library(cowplot)
 library(ARTool)
+library(survival)
+library(survminer)
+
 ```
 
 ```{r Import the Data}
@@ -232,6 +237,10 @@ onsetday = long_df_single %>%
   mutate(
     ifOnset = Day_of_Onset < 55
   )
+
+library(survival)
+
+km = survfit(Surv(time, ifonset) ~1, onsetday)
 
 # Summary stats of onset day and incidence (%)
 onset_summary <- onsetday %>%
