@@ -213,7 +213,41 @@ DC_df = long_df %>%
 long_df_single = droplevels(long_df_single)
 
 
+## Kaplan-Meier Survival Curves
+
+surv_df = long_df_single %>%
+   mutate(Day = as.numeric(as.character(Day))) %>%   # Day is a factor; convert safely
+  filter(!is.na(Score)) %>%
+  group_by(AnimalID, Genotype) %>%
+  summarise(
+    event = as.integer(any(Score >= 1)),
+    time  = if (any(Score >= 1)) min(Day[Score >= 1]) else max(Day),
+    .groups = "drop"
+  )
+
+surv_df %>% count(AnimalID) %>% filter(n > 1)
   
+fit <- survfit(Surv(time, event) ~ Genotype, data = surv_df)
+summary(fit)
+
+plot(time~Genotype, data = surv_df)
+
+
+# Log-rank test on its own
+survdiff(Surv(time, event) ~ Genotype, data = surv_df)
+
+ggsurvplot(
+  fit, data = surv_df,
+  palette      = unname(genotype_colors[lv]),
+  legend.title = "Genotype",
+  ggtheme      = theme_paper(),
+  pval = TRUE,
+  risk.table = TRUE,
+  risk.table.y.text = FALSE,
+  xlab = "Day",
+  ylab = "Proportion disease-free"
+)
+
 #Summarize the data of clinical scores by Genotype
 summary_df = long_df_single %>%
   mutate(Score = as.numeric(Score)) %>%
@@ -238,9 +272,6 @@ onsetday = long_df_single %>%
     ifOnset = Day_of_Onset < 55
   )
 
-library(survival)
-
-km = survfit(Surv(time, ifonset) ~1, onsetday)
 
 # Summary stats of onset day and incidence (%)
 onset_summary <- onsetday %>%
