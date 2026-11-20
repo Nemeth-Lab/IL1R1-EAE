@@ -14,12 +14,10 @@ output:
 ```
 
 ```{r Packages Required, echo=FALSE}
-#install.packages("bayesplot")
-#install.packages('sjPlot')
+
 #install.packages("devtools")
 #install.packages("openxlsx")
 #install.packages("tidyverse")
-#devtools::install_github('dustinfife/flexplot')
 #install.packages("lme4")
 #install.packages("readxl")
 #install.packages("MESS") ##for AUC calc
@@ -28,9 +26,9 @@ output:
 #install.packages("dunn.test")
 #install.packages("FSA")
 #install.packages("logistf")
-install.packages("agricolae")
-install.packages("ARTool")
-install.packages(c("survival", "survminer"))
+#install.packages("agricolae")
+#install.packages("ARTool")
+#install.packages(c("survival", "survminer"))
 ```
 
 # Load Libraries
@@ -66,7 +64,7 @@ dir()    # list files in the directory                                          
 ```{r Read data to dataframes with edits}
 df <- read_excel("Score_data_and_AUC_estimations.xlsx", sheet = "Transformed")
 
-weights = read_excel("Score_data_and_AUC_estimations.xlsx", sheet = "Transformed_weight")
+#weights = read_excel("Score_data_and_AUC_estimations.xlsx", sheet = "Transformed_weight")
 
 
 #Filter incomplete genotypes that lack sample size
@@ -93,7 +91,7 @@ df1 = df %>%
 ```{r Set Genotypes as colors and labels}
 
 genotype_colors <- c(
-  "WT" = "black", "rr" = "blue", "Tie" = "yellow", "Tie2flox" = "grey", 
+  "WT" = "black", "rr" = "blue", "Tie" = "goldenrod", "Tie2flox" = "grey", 
   "GR" = "red","Vglut" = "green", "Slco" = "lightblue", "Lysm" = "magenta", 
   "CXC" = "cyan", "CamK" = "darkred", "CD" = "orange","Slco-CD" = "darkgreen",
 "G_r" = "darkgray", "SlcoCD" = "darkgreen")
@@ -187,22 +185,15 @@ long_df$Day = as.factor(long_df$Day)
  The readouts are: 
   1. Repeated Measures of Clinical score 
   2. Area Under the Curve 
-  3. Disease Onset Day 
-  4. Percent Onset [Scores >1] (i.e. Incidence of disease) 
-  5. Peak Disease Score 
-  6. Peak Onset Day (w/ non-developers)
+  3. Kaplan-Meier Survival Curve w/ percent Incidence
+  4. Disease Onset Day (w/o non-developers)
+  5. Peak Disease Score (w/o non-developers)
   7. Peak Onset Day (w/o non-developers)
 
 ```{r Supplemental Data 1 - ALL GENOTYPES DATA}
-# The readouts from the clinical score data are: 
-  # 1. Repeated Measures of Clinical score (Repeated Measure Ordinal)
-  # 2. Area Under the Curve (Continuous, could be zero inflated)
-  # 3. Onset Day (Continuous, Zero inflated)
-  # 4. Percent Onset i.e. Scores >1 (Continuous, Zero Weighted)
-  # 5. Peak Score (Continuous, Zero Weighted)
 
+#Remove First cohort that was only 42d long and cohort 17 from the CD4/SlocoiCRE-Il1r1r/r from this data set:  
 
-#Remove First cohort that was only 42d long from this data set:  
 long_df_single = long_df %>%
   filter(!Cohort %in% c("1", "17"), !Day %in% c("0", "56"))
 
@@ -212,8 +203,14 @@ DC_df = long_df %>%
 
 long_df_single = droplevels(long_df_single)
 
+```
+
+```{r Kaplan Meier Risk Curves all animals}
 
 ## Kaplan-Meier Survival Curves
+
+#install.packages(c("ggsurvfit"))
+library(ggsurvfit)
 
 surv_df = long_df_single %>%
    mutate(Day = as.numeric(as.character(Day))) %>%   # Day is a factor; convert safely
@@ -225,29 +222,248 @@ surv_df = long_df_single %>%
     .groups = "drop"
   )
 
-surv_df %>% count(AnimalID) %>% filter(n > 1)
-  
-fit <- survfit(Surv(time, event) ~ Genotype, data = surv_df)
-summary(fit)
+genotype_order <- c("WT", "GR", "Gr_r", "rr", "Tie2flox", "Tie", "Slco", "Lysm",
+                    "CXC", "Vglut", "CamK", "CD", "Slco-CD")
 
-plot(time~Genotype, data = surv_df)
-
-
-# Log-rank test on its own
-survdiff(Surv(time, event) ~ Genotype, data = surv_df)
-
-ggsurvplot(
-  fit, data = surv_df,
-  palette      = unname(genotype_colors[lv]),
-  legend.title = "Genotype",
-  ggtheme      = theme_paper(),
-  pval = TRUE,
-  risk.table = TRUE,
-  risk.table.y.text = FALSE,
-  xlab = "Day",
-  ylab = "Proportion disease-free"
+surv_df$Genotype <- droplevels(
+  factor(as.character(surv_df$Genotype), levels = genotype_order)
 )
 
+# Should be 0; anything else means a genotype name isn't in genotype_order
+sum(is.na(surv_df$Genotype))
+
+# Check for duplicate animals: lists any AnimalID with more than one row.
+# Empty result (0 rows) = good, one row per animal. 
+dups <- surv_df %>% count(AnimalID) %>% filter(n > 1)
+
+surv_df %>% count(AnimalID) %>% filter(n > 1)
+
+fitNull <- survfit(Surv(time, event) ~ 1, data = surv_df)
+
+survall = survfit2(Surv(time, event) ~ 1, data = surv_df) %>% 
+  ggsurvfit(type = "risk") + 
+  labs(
+    x = "Days",
+    y = "Overall disease incidence probability"
+    ) + 
+  add_confidence_interval() +
+  add_risktable()
+
+survall
+
+```
+
+
+##  Figure 1C Stats
+```{r Figure 1C Kaplan Meier Risk Curve statistics and CLD}
+
+library(survival)
+library(coin)
+
+set.seed(123)  # only matters for the Monte Carlo fallback
+
+# 1. Identify all pairwise comparisons
+surv_df$Genotype <- droplevels(factor(surv_df$Genotype))
+groups <- levels(surv_df$Genotype)
+pairs  <- combn(groups, 2, simplify = FALSE)
+
+# 2. Exact log-rank test for each pair with at least one event
+results_list <- lapply(pairs, function(pair) {
+  sub_data <- droplevels(subset(surv_df, Genotype %in% pair))
+
+  events_g1 <- sum(sub_data$event[sub_data$Genotype == pair[1]] == 1, na.rm = TRUE)
+  events_g2 <- sum(sub_data$event[sub_data$Genotype == pair[2]] == 1, na.rm = TRUE)
+
+  # Skip 0-vs-0 pairs
+  if ((events_g1 + events_g2) == 0) return(NULL)
+
+  method <- "exact"
+  fit <- tryCatch(
+    logrank_test(Surv(time, event) ~ Genotype, data = sub_data,
+                 distribution = "exact"),
+    error = function(e) {
+      method <<- "monte carlo"
+      logrank_test(Surv(time, event) ~ Genotype, data = sub_data,
+                   distribution = approximate(nresample = 100000))
+    }
+  )
+
+  data.frame(
+    Group_1  = pair[1],
+    Group_2  = pair[2],
+    N_1      = sum(sub_data$Genotype == pair[1]),
+    N_2      = sum(sub_data$Genotype == pair[2]),
+    Events_1 = events_g1,
+    Events_2 = events_g2,
+    Z        = as.numeric(statistic(fit)),
+    Raw_P    = as.numeric(pvalue(fit)),
+    Method   = method,
+    stringsAsFactors = FALSE
+  )
+})
+
+valid_results <- do.call(rbind, results_list)
+
+if (is.null(valid_results)) {
+  message("No pairs had any events; nothing to test.")
+} else {
+  # 3. Multiple-testing correction ("holm" for family-wise error control)
+  valid_results$Adj_P <- p.adjust(valid_results$Raw_P, method = "BH")
+
+  # 4. Sort and inspect
+  valid_results <- valid_results[order(valid_results$Adj_P), ]
+  print(valid_results, row.names = FALSE)
+}
+
+
+library(multcompView)
+
+# 1. Incidence per genotype, ordered high -> low
+inc <- surv_df %>%
+  group_by(Genotype) %>%
+  summarise(n = n(), d = sum(event == 1, na.rm = TRUE), .groups = "drop") %>%
+  arrange(Genotype)
+
+legend_breaks <- as.character(inc$Genotype)
+
+# 2. Symmetric matrix of adjusted p-values
+#    (untested 0-vs-0 pairs stay at 1 = "not different")
+pmat <- matrix(1, length(legend_breaks), length(legend_breaks),
+               dimnames = list(legend_breaks, legend_breaks))
+for (i in seq_len(nrow(valid_results))) {
+  a <- valid_results$Group_1[i]
+  b <- valid_results$Group_2[i]
+  pmat[a, b] <- pmat[b, a] <- valid_results$Adj_P[i]
+}
+
+# 3. Compact letter display at adjusted p < 0.05
+cld <- multcompLetters(pmat, threshold = 0.05)$Letters
+inc$cld <- cld[legend_breaks]
+
+# 4. Legend text: percent, disease/total N, letters
+inc$txt <- sprintf("  %.0f%% (%d/%d)  %s", 100 * inc$d / inc$n, inc$d, inc$n, inc$cld)
+
+legend_labels <- as.expression(lapply(seq_len(nrow(inc)), function(i) {
+  bquote(.(genotype_labels[[legend_breaks[i]]][[1]]) * bold(.(inc$txt[i])))
+}))
+
+```
+## Figure 1C - Kaplan Meier
+
+```{r Kaplan Meier Risk Curves by Genotype, percent and CLD in legend}
+
+library(dplyr)
+library(ggplot2)
+library(ggsurvfit)
+
+
+# 3. Plot
+survgenotype <- survfit2(Surv(time, event) ~ Genotype, data = surv_df) %>%
+  ggsurvfit(type = "risk", linewidth = 1) +
+  scale_color_manual(
+    values = genotype_colors,
+    breaks = legend_breaks,
+    labels = legend_labels,
+    name   = NULL
+  ) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(
+    x = "Days",
+    y = "Overall disease incidence probability"
+  ) +
+  theme_paper() +
+  theme(
+    legend.position = "right",
+    legend.text     = element_text(size = 12, hjust = 0)  # left-align expressions
+  )
+
+survgenotype
+
+
+# 4. Save at a fixed size so nothing gets squeezed
+ggsave("KMCurve_by_genotype.png", survgenotype, width = 10, height = 4.5)
+
+```
+```{r Kaplan meier Curve percent and CLD on graph}
+library(ggrepel)
+
+fit <- survfit2(Surv(time, event) ~ Genotype, data = surv_df)
+
+# 1. End point of each curve, plus its label text
+ends <- tidy_survfit(fit, type = "risk") %>%
+  group_by(strata) %>%
+  slice_max(time, n = 1, with_ties = FALSE) %>%
+  ungroup() %>%
+  transmute(Genotype = as.character(strata), x = time, y = estimate) %>%
+  left_join(mutate(inc, Genotype = as.character(Genotype)), by = "Genotype") %>%
+    mutate(lab = sprintf("%.0f%% (%d/%d) %s", 100 * d / n, d, n, cld))
+
+x_max    <- max(surv_df$time, na.rm = TRUE)
+x_breaks <- pretty(c(0, x_max))
+x_breaks <- x_breaks[x_breaks <= x_max]
+
+# 2. Curves with labels in the right-hand margin
+main_labeled <- fit %>%
+  ggsurvfit(type = "risk", linewidth = 1) +
+  geom_text_repel(
+    data = ends,
+    aes(x = x, y = y, label = lab, color = Genotype),
+    inherit.aes = FALSE,
+    direction = "y",                  # only move labels up/down
+    hjust = 0,
+    xlim = c(x_max * 1.04, NA),       # keep labels to the right of the curves
+    size = 12 / .pt,
+    fontface = "bold",
+    segment.size = 0.3,
+    min.segment.length = 0,
+    box.padding = 0.15,
+    seed = 1,
+    show.legend = FALSE
+  ) +
+  scale_color_manual(values = genotype_colors, guide = "none") +
+  scale_x_continuous(limits = c(0, x_max * 1.35), breaks = x_breaks) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(x = "Days", y = "Overall disease incidence probability") +
+  theme_paper()
+
+main_labeled 
+
+library(patchwork)
+
+# 3. Legend panel: color key and formatted genotype name
+legend_df <- data.frame(
+  Genotype  = as.character(inc$Genotype),
+  ypos      = rev(seq_len(nrow(inc))),
+  name_expr = vapply(as.character(inc$Genotype), function(g)
+    paste(deparse(genotype_labels[[g]][[1]]), collapse = ""), character(1)),
+  stringsAsFactors = FALSE
+)
+
+txt_size <- 12 / .pt
+
+legend_plot <- ggplot(legend_df, aes(y = ypos)) +
+  geom_segment(aes(x = 0, xend = 0.4, yend = ypos, color = Genotype),
+               linewidth = 1.5) +
+  geom_text(aes(x = 0.6, label = name_expr), parse = TRUE, hjust = 0,
+            size = txt_size) +
+  scale_color_manual(values = genotype_colors, guide = "none") +
+  scale_x_continuous(limits = c(0, 4.8), expand = c(0, 0)) +
+  scale_y_continuous(limits = c(0.5, nrow(legend_df) + 0.5), expand = c(0, 0)) +
+  theme_void()
+
+legend_plot
+
+# 4. Combine and save
+KMCurve_labeled <- main_labeled + legend_plot + plot_layout(widths = c(1.7, 0.75))
+
+
+figS1C = KMCurve_labeled
+
+
+ggsave("incidence_by_genotype_labeled.png", KMCurve_labeled, width = 11, height = 5)
+```
+
+```{r Figure 1C - Incidence}
 #Summarize the data of clinical scores by Genotype
 summary_df = long_df_single %>%
   mutate(Score = as.numeric(Score)) %>%
@@ -312,6 +528,7 @@ auc_individual = long_df_single %>%
 ```
 # Summary Stats Fig S1
 ```{r}
+
 ## AUC Stat Summary
 auc_summary = auc_individual %>%
    group_by(Genotype) %>%
@@ -409,10 +626,11 @@ resid_dfAUC <- tibble(
   genotype = auc_individual$Genotype
 )
 
-install.packages("qqplotr")
+#install.packages("qqplotr")
 library(qqplotr)
 
-ggplot(resid_dfAUC, aes(x = fitted, y = resid)) +
+
+ ggplot(resid_dfAUC, aes(x = fitted, y = resid)) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
   geom_point(color = "steelblue", alpha = 0.7) +
   labs(title = "Residuals vs Fitted",
@@ -953,7 +1171,12 @@ cld_df_pd = cld_df_pd %>%
 ```
 ### Figure
 ```{r S1f - Peak Score (w nondevelopers)}
-s1f = ggplot(peakday, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
+
+peakday_ND = peakday %>%
+  filter(!Peak_day == "1")
+  
+  
+s1f = ggplot(peakday_ND, aes(x = Genotype, y = Peak_day, fill = Genotype)) + 
   stat_summary(fun = mean, geom = "bar", color = "black", alpha = 0.75, linewidth = 0.85) +
   stat_summary(fun.data = mean_se, geom = "errorbar", width = 0.3,  color = "black", size = 1) +
   geom_jitter(aes(fill = "black"), width = 0.2, size = 2) + 
@@ -1003,7 +1226,7 @@ S1_grid <- plot_grid(
               legend.position.inside = c(0.50, 0.90), 
               axis.text.y = element_text(size = 12), 
               axis.title.y = element_text(size = 14)) + guides(fill = guide_legend(ncol = 3)) , 
-  s1c + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
+  figS1C + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
   s1d + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)), 
   s1e + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)),
   s1f + theme(legend.position = "none", axis.text.y = element_text(size = 12), axis.title.y = element_text(size = 14)), 

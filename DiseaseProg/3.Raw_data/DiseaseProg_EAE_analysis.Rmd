@@ -1,0 +1,1642 @@
+---
+title: "Nemeth, Liu et al 2026 Data"
+subtitle: "IL-1R1 and EAE disease progression - clinical score analysis"
+output:
+  pdf_document:
+    toc: true
+  html_notebook:
+    toc: true
+    toc_float: true
+---
+
+```{r knitr-setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE, message = FALSE, warning = FALSE,
+  fig.width = 7, fig.height = 4.5, dpi = 150
+)
+```
+
+# Overview
+
+This notebook takes the raw daily EAE clinical scores and produces every
+disease-progression figure, the filtered data behind each panel, and one Excel
+workbook holding all statistics.
+
+**Run order.** The notebook is meant to be run top to bottom (Run All / Knit).
+Nothing depends on objects created out of order.
+
+**Project layout.** Open `DiseaseProg.Rproj` first. Every path is built with
+`here()`, so nothing is tied to one computer.
+
+| Folder               | What this notebook does with it                         |
+|----------------------|---------------------------------------------------------|
+| `3.Raw_Data`         | reads the raw files (never written to)                  |
+| `4.Processed_data`   | writes one CSV per figure panel (the plotted data)      |
+| `5.Analysis`         | writes the statistics workbook                          |
+| `6.figures`          | writes the final figures (PNG + PDF)                    |
+
+**Raw files expected in `3.Raw_Data`**
+
+| File                                   | Used for                              |
+|----------------------------------------|---------------------------------------|
+| `Score_data_and_AUC_estimations.xlsx`  | Figures S1, 1, 2, 4 (sheet `Transformed`) |
+| `GRhets.csv`                           | Figure S2 (gene dosage)               |
+| `Proliferation_scores.xlsx`            | Figure 3a-b                           |
+| `SPL_StimIndex EAE_MOG 25.csv`         | Figure 3c (spleen)                    |
+| `CNS_StimIndex_25MOG - Copy.csv`       | Figure 3d (CNS)                       |
+
+**Figures produced**
+
+| Figure    | Animals                                  | Panels                                   |
+|-----------|------------------------------------------|------------------------------------------|
+| Figure S1 | all genotypes                            | A scores, B AUC, C incidence curve, D peak score, E onset day |
+| Figure 1  | endothelial IL-1R1 lines                 | same five panels                         |
+| Figure 2  | non-endothelial IL-1R1 lines             | same five panels                         |
+| Figure S2 | gene dosage (GR/GR vs GR/r)              | scores, AUC, onset, incidence, peak score, peak day |
+| Figure 3  | proliferation cohort                     | scores, AUC, spleen and CNS stimulation index |
+| Figure 4  | endothelial + T-cell double Cre (cohort 17) | scores, AUC, onset, incidence, peak score, peak day |
+
+**Definitions used throughout**
+
+* *Developed EAE / onset*: the first day an animal's score is >= the onset
+  threshold (set in section 1.3; default 1).
+* *AUC*: area under the daily score curve (trapezoid rule), all animals.
+* *Incidence curve*: Kaplan-Meier estimate of the cumulative percentage of
+  animals that have reached onset; the label at the end of each curve is the
+  percentage of animals of that genotype that developed EAE.
+* *Peak score* and *onset day* in Figures S1, 1 and 2 use **only animals that
+  developed EAE**.
+
+# 1. Setup
+
+## 1.1 Packages
+
+```{r renv, include=FALSE}
+# renv records package versions so others can reproduce this analysis.
+# Run ONCE from the DiseaseProg project (not on every knit):
+#   renv::init()      # first time in this project folder
+#   renv::snapshot()  # after installing/updating packages
+#   renv::restore()   # on a new computer, to install the recorded versions
+```
+
+```{r install-packages, eval=FALSE}
+# Run this chunk by hand the first time only (eval=FALSE keeps it out of knits).
+install.packages(c(
+  "tidyverse", "readxl", "openxlsx", "here",   # data handling, Excel I/O, paths
+  "MESS",                                      # auc()
+  "survival",                                  # Kaplan-Meier, log-rank
+  "multcompView",                              # compact letter displays
+  "logistf",                                   # Firth logistic regression
+  "ARTool", "emmeans",                         # aligned rank transform ANOVA
+  "cowplot", "ggrepel"                         # figure assembly, curve labels
+))
+```
+
+```{r libraries}
+required_packages <- c(
+  "tidyverse", "readxl", "openxlsx", "here", "MESS", "survival",
+  "multcompView", "logistf", "ARTool", "emmeans", "cowplot", "ggrepel"
+)
+missing_packages <- setdiff(required_packages, rownames(installed.packages()))
+if (length(missing_packages) > 0) {
+  stop("Install these packages first (see the chunk above): ",
+       paste(missing_packages, collapse = ", "))
+}
+
+library(tidyverse)   # dplyr, tidyr, ggplot2, stringr, purrr, readr
+library(readxl)      # read_excel()
+library(openxlsx)    # statistics workbook
+library(here)        # project-relative paths
+library(survival)    # Surv(), survfit(), survdiff()
+library(cowplot)     # plot_grid()
+# The remaining packages are called with pkg::function() so it is always clear
+# where a function comes from: MESS, multcompView, logistf, ARTool, ggrepel.
+
+set.seed(2026)       # makes point jitter reproducible
+```
+
+## 1.2 Project folders
+
+`here()` finds the project root by looking for the `.Rproj` file, so the
+notebook can live anywhere inside `DiseaseProg`.
+
+```{r project-folders}
+# Stop early, with a clear message, if R is not looking at the right project.
+if (!file.exists(here("DiseaseProg.Rproj"))) {
+  stop(
+    "The project root was detected as:\n  ", here(), "\n",
+    "but DiseaseProg.Rproj is not there. Open GitHub/IL1R1-EAE/DiseaseProg/",
+    "DiseaseProg.Rproj in RStudio and make sure this notebook is saved ",
+    "inside that folder."
+  )
+}
+
+# Find an existing project folder by pattern (so "6.figures", "6. figures" and
+# "6.Figures" are all recognised) and create it under `default` if it is absent.
+project_dir <- function(pattern, default) {
+  existing <- list.dirs(here(), full.names = FALSE, recursive = FALSE)
+  hit <- existing[grepl(pattern, existing, ignore.case = TRUE)]
+  if (length(hit) > 0) return(here(hit[1]))
+  dir.create(here(default), showWarnings = FALSE)
+  message("Created folder: ", here(default))
+  here(default)
+}
+
+dir_raw       <- project_dir("^3\\.\\s*raw[ _]?data$",       "3.Raw_Data")
+dir_processed <- project_dir("^4\\.\\s*processed[ _]?data$", "4.Processed_data")
+dir_stats     <- project_dir("^5\\.\\s*analysis$",           "5.Analysis")
+dir_figures   <- project_dir("^6\\.\\s*figures$",            "6.figures")
+
+# Raw input files (all inside 3.Raw_Data)
+raw_files <- c(
+  scores        = "Score_data_and_AUC_estimations.xlsx",
+  gene_dosage   = "GRhets.csv",
+  prolif_scores = "Proliferation_scores.xlsx",
+  spleen_index  = "SPL_StimIndex EAE_MOG 25.csv",
+  cns_index     = "CNS_StimIndex_25MOG - Copy.csv"
+)
+
+# Full path to a raw file, with a helpful error if it has not been moved yet.
+raw_path <- function(key) {
+  path <- file.path(dir_raw, raw_files[[key]])
+  if (!file.exists(path)) {
+    stop("Raw file not found: ", raw_files[[key]],
+         "\nMove it into: ", dir_raw)
+  }
+  path
+}
+
+tibble(Folder = c("Raw data", "Processed data", "Statistics", "Figures"),
+       Path   = c(dir_raw, dir_processed, dir_stats, dir_figures))
+```
+
+## 1.3 Analysis settings
+
+Everything a re-analysis is likely to change lives in this one chunk.
+
+```{r analysis-settings}
+# --- Disease definition -----------------------------------------------------
+onset_threshold <- 1      # an animal has EAE from the first day score >= this
+
+# --- Statistics --------------------------------------------------------------
+alpha <- 0.05             # significance level for letter displays
+                          # (all p-values in this notebook are two-sided)
+
+# --- Which animals go where --------------------------------------------------
+# Genotypes without enough animals to analyse
+excluded_genotypes <- c("GFAP", "CXCflox", "Vglutflox", "Slcoflox")
+
+# Main dataset (Figures S1, 1, 2): all cohorts except cohort 1 (only followed
+# to day 42) and cohort 17 (the double-Cre experiment, shown in Figure 4).
+main_excluded_cohorts <- c("1", "17")
+main_excluded_days    <- c(0, 56)
+
+# Double-Cre dataset (Figure 4)
+double_cre_cohort        <- "17"
+double_cre_excluded_days <- 56
+
+# --- Genotypes shown in each figure (order = plotting order) -----------------
+fig1_genotypes  <- c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")      # endothelial
+fig2_genotypes  <- c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD")    # non-endothelial
+figS2_genotypes <- c("GR", "G_r")                                      # gene dosage
+fig3_genotypes  <- c("GR", "rr", "Tie", "CD")                          # proliferation
+fig4_genotypes  <- c("WT", "Slco", "Slco-CD")                          # double Cre
+
+# --- Figure output ------------------------------------------------------------
+figure_formats <- c("png", "pdf")   # every figure is saved in each format
+figure_dpi     <- 300
+```
+
+# 2. Paper theme
+
+One set of colors, labels and theme elements. Every plot in this notebook is
+built from the helpers in section 3.3, which use only these objects, so all
+figures stay consistent. Change something here and it changes everywhere.
+
+```{r paper-theme}
+# Master genotype order (used for factor levels, legends and statistics tables)
+genotype_levels <- c("WT", "GR", "G_r", "rr", "Tie2flox", "Tie", "Slco", "Lysm",
+                     "CXC", "Vglut", "CamK", "CD", "Slco-CD")
+
+genotype_colors <- c(
+  "WT" = "black", "rr" = "blue", "Tie" = "yellow", "Tie2flox" = "grey",
+  "GR" = "red", "Vglut" = "green", "Slco" = "lightblue", "Lysm" = "magenta",
+  "CXC" = "cyan", "CamK" = "darkred", "CD" = "orange", "Slco-CD" = "darkgreen",
+  "G_r" = "darkgray"
+)
+
+# Formatted genotype names (plotmath), used in legends and on axes
+genotype_labels <- expression(
+  "WT"       = bold("WT"),
+  "rr"       = bolditalic("Il1r1")^bold("r/r"),
+  "Tie"      = bolditalic("Tie2Cre-Il1r1")^bold("r/r"),
+  "Tie2flox" = bolditalic("Tie2Cre-Il1r1")^bold("fl/fl"),
+  "GR"       = bolditalic("Il1r1")^bold("GR/GR"),
+  "Vglut"    = bolditalic("Vglut2Cre-Il1r1")^bold("r/r"),
+  "Slco"     = bolditalic("Slco1c1-iCre-Il1r1")^bold("r/r"),
+  "Lysm"     = bolditalic("LysmCre-Il1r1")^bold("r/r"),
+  "CXC"      = bolditalic("Cx3Cr1Cre-Il1r1")^bold("r/r"),
+  "CamK"     = bolditalic("CamKiiCre-Il1r1")^bold("r/r"),
+  "CD"       = bolditalic("CD4Cre-Il1r1")^bold("r/r"),
+  "Slco-CD"  = bolditalic("Slco1c1-iCre:CD4Cre-Il1r1")^bold("r/r"),
+  "G_r"      = bolditalic("Il1r1")^bold("GR/r")
+)
+
+# Colors for the non-genotype fills
+incidence_colors <- c("Did not develop EAE" = "grey", "Developed EAE" = "red")
+treatment_colors <- c("media" = "white", "25ug/ml MOG" = "grey40")
+
+# The paper theme
+theme_paper <- function(base_size = 12) {
+  theme_classic(base_size = base_size) +
+    theme(
+      axis.title   = element_text(size = 12, face = "bold", color = "black"),
+      axis.text    = element_text(size = 12, color = "black"),
+      legend.title = element_text(size = 12),
+      legend.text  = element_text(size = 12),
+      plot.title   = element_text(size = 12, face = "bold"),
+      axis.line    = element_line(linewidth = 1, color = "black"),
+      axis.ticks   = element_line(linewidth = 1, color = "black")
+    )
+}
+theme_set(theme_paper())   # default for every plot, including diagnostics
+
+# Shared mark sizes so bars, points and text match across figures
+text_size      <- 12 / ggplot2::.pt   # 12 pt text drawn inside a panel
+bar_alpha      <- 0.75
+bar_outline    <- 0.85
+errorbar_width <- 0.3
+errorbar_line  <- 1
+point_size     <- 2
+point_fill     <- "white"   # open circles stay visible on black (WT) bars
+panel_label_size <- 16      # "A.", "B.", ... on assembled figures
+
+# Y-axis ranges for clinical scores
+score_axis_max <- 4         # mean clinical score panels
+peak_axis_breaks <- 0:5     # peak score panels
+
+# Overlapping incidence curves: shift a curve up by this many percentage points
+# so it is not hidden behind another (state this in the figure legend).
+km_offsets <- c("Slco" = 1)
+
+# Assembled figure sizes (inches)
+fig_size_3x2 <- c(width = 15, height = 9.5)
+fig_size_2x2 <- c(width = 11, height = 9.5)
+```
+
+```{r theme-scales}
+# Genotype label lookup, usable as `labels =` in any ggplot scale
+label_genotype <- function(x) genotype_labels[as.character(x)]
+
+# The single genotype color/fill scale used by every plot
+scale_genotype <- function(aesthetic = c("colour", "fill")) {
+  aesthetic <- match.arg(aesthetic)
+  scale_discrete_manual(aesthetics = aesthetic, values = genotype_colors,
+                        labels = label_genotype, name = NULL)
+}
+
+# Legend placement for panels that carry their own legend (Figures S2, 3, 4).
+# Legends sit outside the plotting area so they can never cover data.
+# Text is left-aligned; the setting for that changed in ggplot2 3.5.0.
+legend_text_left <- function() {
+  if (utils::packageVersion("ggplot2") >= "3.5.0") {
+    theme(legend.text = element_text(size = 12, hjust = 0))
+  } else {
+    theme(legend.text.align = 0)
+  }
+}
+legend_below <- function() {   # stacked entries under the x-axis (genotypes)
+  theme(legend.position = "bottom", legend.direction = "vertical",
+        legend.margin = margin(0, 0, 0, 0)) + legend_text_left()
+}
+legend_above <- function() {   # one row above the panel (treatments)
+  theme(legend.position = "top", legend.direction = "horizontal",
+        legend.margin = margin(0, 0, 0, 0)) + legend_text_left()
+}
+no_legend <- theme(legend.position = "none")
+```
+
+# 3. Helper functions
+
+Each step of the analysis is a small function that is reused for every figure.
+This is what keeps the figures consistent and the statistics comparable.
+
+## 3.1 Data helpers
+
+```{r helpers-data}
+# 0.25-step scores are not clinically meaningful: x.25 rounds down, x.75 rounds
+# up, whole and half scores are left unchanged.
+round_quarter_scores <- function(x) {
+  case_when(
+    x %% 1 == 0.25 ~ floor(x),
+    x %% 1 == 0.75 ~ ceiling(x),
+    TRUE           ~ x
+  )
+}
+
+# Mean, SD and SEM of the clinical score for each genotype on each day
+summarise_scores <- function(long) {
+  long %>%
+    group_by(Genotype, Day) %>%
+    summarise(
+      N          = sum(!is.na(Score)),
+      Mean_score = mean(Score, na.rm = TRUE),
+      SD         = sd(Score, na.rm = TRUE),
+      SEM        = SD / sqrt(N),
+      .groups    = "drop"
+    )
+}
+
+# One row per animal with every disease readout.
+#   long: columns AnimalID, Genotype, Cohort, Day (numeric), Score (numeric)
+# Days without a score are ignored, so each readout uses the days an animal
+# was actually scored.
+summarise_animals <- function(long, threshold = onset_threshold) {
+  study_end <- max(long$Day[!is.na(long$Score)])
+  long %>%
+    filter(!is.na(Score)) %>%
+    arrange(Day) %>%
+    group_by(AnimalID, Genotype, Cohort) %>%
+    summarise(
+      N_days_scored = n(),
+      Last_day      = max(Day),
+      AUC           = MESS::auc(x = Day, y = Score, type = "linear"),
+      Developed     = any(Score >= threshold),
+      Onset_day     = if (any(Score >= threshold)) min(Day[Score >= threshold]) else NA_real_,
+      Peak_score    = max(Score),
+      Peak_day      = Day[which.max(Score)],     # first day at the peak score
+      .groups       = "drop"
+    ) %>%
+    mutate(
+      # Onset day with animals that never developed EAE set to the last study
+      # day (used only by the older six-panel figures S2 and 4).
+      Onset_day_capped = if_else(Developed, Onset_day, study_end),
+      # Time-to-onset data for the incidence curves: animals that never
+      # developed EAE are censored on their last scored day.
+      KM_time  = if_else(Developed, Onset_day, Last_day),
+      KM_event = as.integer(Developed)
+    )
+}
+
+# Mean / SD / SEM helper for the summary tables
+mean_sd_sem <- function(x, prefix) {
+  x <- x[!is.na(x)]
+  out <- tibble(Mean = if (length(x)) mean(x) else NA_real_,
+                SD   = if (length(x) > 1) sd(x) else NA_real_,
+                SEM  = if (length(x) > 1) sd(x) / sqrt(length(x)) else NA_real_)
+  set_names(out, paste0(prefix, c("_mean", "_SD", "_SEM")))
+}
+
+# Per-genotype summary of every readout, for the statistics workbook
+summarise_genotypes <- function(animals) {
+  animals %>%
+    group_by(Genotype) %>%
+    summarise(
+      N_animals      = n(),
+      N_cohorts      = n_distinct(Cohort),
+      N_developed    = sum(Developed),
+      Incidence_pct  = 100 * mean(Developed),
+      mean_sd_sem(AUC, "AUC_all"),
+      mean_sd_sem(Peak_score[Developed], "Peak_score_EAEonly"),
+      mean_sd_sem(Onset_day[Developed], "Onset_day_EAEonly"),
+      mean_sd_sem(Peak_score, "Peak_score_all"),
+      mean_sd_sem(Peak_day, "Peak_day_all"),
+      mean_sd_sem(Onset_day_capped, "Onset_day_capped_all"),
+      .groups = "drop"
+    )
+}
+
+# Save the data behind a figure panel to 4.Processed_data
+save_processed <- function(data, file_stub) {
+  path <- file.path(dir_processed, paste0(file_stub, ".csv"))
+  write_csv(data, path)
+  invisible(path)
+}
+```
+
+## 3.2 Statistics helpers
+
+All tests return the same three pieces: an `overall` table (the omnibus test), a
+`pairwise` table (every pair of groups, raw and adjusted p-values) and a `cld`
+table (compact letter display: groups that share a letter are not significantly
+different). These tables go straight into the workbook in section 13.
+
+```{r helpers-stats}
+adjust_names <- c(bonferroni = "Bonferroni", bh = "Benjamini-Hochberg")
+p_adjust_key <- c(bonferroni = "bonferroni", bh = "BH")   # names used by p.adjust()
+
+# Significance stars for adjusted p-values
+p_stars <- function(p) {
+  case_when(is.na(p) ~ NA_character_, p < 0.0001 ~ "****", p < 0.001 ~ "***",
+            p < 0.01 ~ "**", p < alpha ~ "*", TRUE ~ "ns")
+}
+
+# Compact letter display from pairwise p-values.
+# Group names are replaced by codes internally because multcompView splits
+# names on "-" and some genotype names contain one (e.g. "Slco-CD").
+make_cld <- function(group1, group2, p, groups) {
+  groups <- as.character(groups)
+  if (length(groups) < 2) return(tibble(Group = groups, Letter = "a"))
+  codes <- set_names(sprintf("g%03d", seq_along(groups)), groups)
+  p[is.na(p)] <- 1
+  pvec <- set_names(p, paste(codes[as.character(group1)],
+                             codes[as.character(group2)], sep = "-"))
+  letters_out <- multcompView::multcompLetters(pvec, threshold = alpha)$Letters
+  tibble(Group  = names(codes)[match(names(letters_out), codes)],
+         Letter = unname(letters_out))
+}
+
+# Normality check: Shapiro-Wilk on the residuals of outcome ~ groups, plus
+# residual and Q-Q plots. Used to justify the non-parametric tests below.
+check_normality <- function(data, outcome, label, dataset, rhs = "Genotype") {
+  d   <- data %>% filter(!is.na(.data[[outcome]]))
+  fit <- lm(reformulate(rhs, response = outcome), data = d)
+  sw  <- tryCatch(shapiro.test(resid(fit)), error = function(e) NULL)
+  diag <- tibble(Fitted = fitted(fit), Residual = resid(fit))
+  p_resid <- ggplot(diag, aes(Fitted, Residual)) +
+    geom_hline(yintercept = 0, linetype = "dashed") +
+    geom_point(alpha = 0.6) +
+    labs(title = label, x = "Fitted (group mean)", y = "Residual")
+  p_qq <- ggplot(diag, aes(sample = Residual)) +
+    stat_qq(alpha = 0.6) + stat_qq_line(linetype = "dashed") +
+    labs(title = "Normal Q-Q", x = "Theoretical quantiles", y = "Residual quantiles")
+  list(
+    table = tibble(
+      Outcome = label, Dataset = dataset,
+      Test = paste0("Shapiro-Wilk on residuals of outcome ~ ", rhs),
+      Statistic_type = "W",
+      Statistic = if (is.null(sw)) NA_real_ else unname(sw$statistic),
+      p_value   = if (is.null(sw)) NA_real_ else sw$p.value,
+      Conclusion = case_when(is.null(sw) ~ "not testable",
+                             sw$p.value < alpha ~ "not normal: non-parametric test used",
+                             TRUE ~ "no evidence against normality")
+    ),
+    plot = plot_grid(p_resid, p_qq, nrow = 1)
+  )
+}
+
+# Dunn's test (Dunn 1964): pairwise comparison of mean ranks after a
+# Kruskal-Wallis test, using the pooled rank variance with a correction for
+# ties. Written out here so the result does not depend on a package version.
+#   Z = (mean rank of Group1 - mean rank of Group2) / SE,  p = 2 * P(Z > |z|)
+dunn_pairwise <- function(y, group) {
+  group     <- droplevels(factor(group))
+  N         <- length(y)
+  ranks     <- rank(y)                               # tied values share the average rank
+  mean_rank <- tapply(ranks, group, mean)
+  n         <- tapply(ranks, group, length)
+  tie_sizes <- table(ranks)
+  tie_term  <- sum(tie_sizes^3 - tie_sizes) / (12 * (N - 1))
+  combn(levels(group), 2, simplify = FALSE) %>%
+    map_dfr(function(pair) {
+      se <- sqrt((N * (N + 1) / 12 - tie_term) * (1 / n[[pair[1]]] + 1 / n[[pair[2]]]))
+      z  <- (mean_rank[[pair[1]]] - mean_rank[[pair[2]]]) / se
+      tibble(Group1 = pair[1], Group2 = pair[2],
+             Mean_rank_G1 = mean_rank[[pair[1]]], Mean_rank_G2 = mean_rank[[pair[2]]],
+             Statistic_type = "Z", Statistic = z, p_raw = 2 * pnorm(-abs(z)))
+    })
+}
+
+# Kruskal-Wallis test followed by Dunn's pairwise test
+#   adjust: "bonferroni" or "bh" (Benjamini-Hochberg)
+run_kw_dunn <- function(data, outcome, label, dataset, adjust = "bonferroni") {
+  d <- data %>%
+    filter(!is.na(.data[[outcome]])) %>%
+    mutate(Genotype = droplevels(factor(Genotype)))
+  groups <- levels(d$Genotype)
+  if (length(groups) < 2) {
+    return(list(overall = NULL, pairwise = NULL,
+                cld = tibble(Group = groups, Letter = "a")))
+  }
+
+  kw <- kruskal.test(d[[outcome]], d$Genotype)
+  overall <- tibble(
+    Outcome = label, Dataset = dataset, Test = "Kruskal-Wallis",
+    Statistic_type = "Chi-squared", Statistic = unname(kw$statistic),
+    DF = unname(kw$parameter), p_value = kw$p.value
+  )
+
+  pairwise <- dunn_pairwise(d[[outcome]], d$Genotype) %>%
+    mutate(Outcome = label, Dataset = dataset, Test = "Dunn's test", .before = 1) %>%
+    mutate(Adjustment = adjust_names[[adjust]],
+           p_adjusted = p.adjust(p_raw, method = p_adjust_key[[adjust]]),
+           Significance = p_stars(p_adjusted))
+
+  list(overall = overall, pairwise = pairwise,
+       cld = make_cld(pairwise$Group1, pairwise$Group2, pairwise$p_adjusted, groups))
+}
+
+# Log-rank test on time to onset (matches the incidence curves): overall, then
+# every pair of genotypes with adjusted p-values.
+run_logrank <- function(animals, dataset, adjust = "bonferroni",
+                        label = "Time to EAE onset (incidence curve)") {
+  d <- animals %>% mutate(Genotype = droplevels(factor(Genotype)))
+  groups <- levels(d$Genotype)
+  logrank <- function(dd) {
+    fit <- tryCatch(suppressWarnings(survdiff(Surv(KM_time, KM_event) ~ Genotype, data = dd)),
+                    error = function(e) NULL)
+    if (is.null(fit) || !is.finite(fit$chisq)) return(c(chisq = NA, df = NA, p = NA))
+    df <- length(fit$n) - 1
+    c(chisq = fit$chisq, df = df, p = pchisq(fit$chisq, df, lower.tail = FALSE))
+  }
+  if (length(groups) < 2) {
+    return(list(overall = NULL, pairwise = NULL,
+                cld = tibble(Group = groups, Letter = "a")))
+  }
+  all_groups <- logrank(d)
+  overall <- tibble(
+    Outcome = label, Dataset = dataset, Test = "Log-rank (Mantel-Cox)",
+    Statistic_type = "Chi-squared", Statistic = all_groups[["chisq"]],
+    DF = all_groups[["df"]], p_value = all_groups[["p"]]
+  )
+  pairwise <- combn(groups, 2, simplify = FALSE) %>%
+    map_dfr(function(pair) {
+      res <- logrank(d %>% filter(Genotype %in% pair) %>% droplevels())
+      tibble(Outcome = label, Dataset = dataset, Test = "Pairwise log-rank",
+             Group1 = pair[1], Group2 = pair[2],
+             Statistic_type = "Chi-squared", Statistic = res[["chisq"]],
+             p_raw = res[["p"]],
+             Note = if (is.na(res[["p"]])) "no onsets in either group: not testable" else "")
+    }) %>%
+    mutate(Adjustment = adjust_names[[adjust]],
+           p_adjusted = p.adjust(p_raw, method = p_adjust_key[[adjust]]),
+           Significance = p_stars(p_adjusted)) %>%
+    relocate(Note, .after = last_col())
+  list(overall = overall, pairwise = pairwise,
+       cld = make_cld(pairwise$Group1, pairwise$Group2, pairwise$p_adjusted, groups))
+}
+
+# Firth's penalized logistic regression on incidence (developed EAE: yes/no).
+# Ordinary logistic regression cannot estimate a group with 0% or 100%
+# incidence (complete separation); Firth's penalty keeps estimates finite.
+# Pairwise comparisons are Wald tests on the Firth coefficients, with the
+# residual degrees of freedom (the same numbers as emmeans::pairs() gives).
+run_firth <- function(animals, dataset, adjust = "bonferroni",
+                      label = "EAE incidence (developed yes/no)") {
+  d <- animals %>%
+    mutate(Genotype = droplevels(factor(Genotype)),
+           Developed = as.integer(Developed))
+  groups <- levels(d$Genotype)
+  k <- length(groups)
+  if (k < 2 || n_distinct(d$Developed) < 2) {
+    # Nothing to test, e.g. every animal developed EAE
+    return(list(overall = NULL, pairwise = NULL, estimates = NULL,
+                cld = tibble(Group = groups, Letter = "a")))
+  }
+  full <- logistf::logistf(Developed ~ Genotype, data = d)
+  null <- logistf::logistf(Developed ~ 1, data = d)
+  lrt  <- anova(null, full)
+  overall <- tibble(
+    Outcome = label, Dataset = dataset,
+    Test = "Firth logistic regression, penalized likelihood-ratio test",
+    Statistic_type = "Chi-squared", Statistic = unname(lrt$chisq),
+    DF = unname(lrt$df), p_value = unname(lrt$pval)
+  )
+
+  # Row i of X gives the log-odds of genotype i from the model coefficients
+  beta <- full$coefficients
+  V    <- full$var
+  X    <- cbind(1, rbind(0, diag(k - 1)))
+  df_resid <- nrow(d) - k
+  estimates <- tibble(Genotype = groups,
+                      Firth_incidence_pct = 100 * plogis(as.vector(X %*% beta)))
+
+  pairwise <- combn(seq_len(k), 2, simplify = FALSE) %>%
+    map_dfr(function(ij) {
+      L   <- X[ij[1], ] - X[ij[2], ]
+      est <- sum(L * beta)
+      se  <- sqrt(as.numeric(t(L) %*% V %*% L))
+      tibble(Outcome = label, Dataset = dataset,
+             Test = "Firth logistic regression, pairwise Wald test",
+             Group1 = groups[ij[1]], Group2 = groups[ij[2]],
+             Odds_ratio_G1_vs_G2 = exp(est), SE_log_odds_ratio = se,
+             Statistic_type = "t", Statistic = est / se, DF = df_resid,
+             p_raw = 2 * pt(-abs(est / se), df_resid))
+    }) %>%
+    mutate(Adjustment = adjust_names[[adjust]],
+           p_adjusted = p.adjust(p_raw, method = p_adjust_key[[adjust]]),
+           Significance = p_stars(p_adjusted))
+  list(overall = overall, pairwise = pairwise, estimates = estimates,
+       cld = make_cld(pairwise$Group1, pairwise$Group2, pairwise$p_adjusted, groups))
+}
+
+# Aligned Rank Transform ANOVA for the two-factor (Genotype x treatment)
+# stimulation-index data, with pairwise contrasts between all cells.
+run_art <- function(data, label, dataset, adjust = "bh") {
+  d <- data %>%
+    mutate(Genotype = droplevels(factor(Genotype)),
+           treatment = droplevels(factor(treatment)))
+  model <- ARTool::art(value ~ Genotype * treatment, data = d)
+  aov_table <- as.data.frame(anova(model))
+  overall <- tibble(
+    Outcome = label, Dataset = dataset, Test = "Aligned Rank Transform ANOVA",
+    Effect = if ("Term" %in% names(aov_table)) as.character(aov_table$Term) else rownames(aov_table),
+    Statistic_type = "F", Statistic = aov_table[["F value"]],
+    DF_numerator = aov_table[["Df"]], DF_denominator = aov_table[["Df.res"]],
+    p_value = aov_table[["Pr(>F)"]]
+  )
+
+  contrasts <- as.data.frame(summary(
+    ARTool::art.con(model, "Genotype:treatment", adjust = "none")
+  ))
+  # Contrast names look like "GR,media - rr,25ug/ml MOG"
+  sides <- str_split_fixed(str_remove_all(as.character(contrasts$contrast), "[()]"), " - ", 2)
+  pairwise <- tibble(
+    Outcome = label, Dataset = dataset,
+    Test = "Aligned Rank Transform contrast (art.con)",
+    Group1 = sides[, 1], Group2 = sides[, 2],
+    Statistic_type = "t", Statistic = contrasts$t.ratio, DF = contrasts$df,
+    p_raw = contrasts$p.value,
+    Adjustment = adjust_names[[adjust]],
+    p_adjusted = p.adjust(contrasts$p.value, method = p_adjust_key[[adjust]])
+  ) %>%
+    mutate(Significance = p_stars(p_adjusted))
+
+  cells <- unique(c(pairwise$Group1, pairwise$Group2))
+  cld <- make_cld(pairwise$Group1, pairwise$Group2, pairwise$p_adjusted, cells) %>%
+    separate(Group, into = c("Genotype", "treatment"), sep = ",", extra = "merge",
+             remove = FALSE)
+  list(overall = overall, pairwise = pairwise, cld = cld)
+}
+```
+
+## 3.3 Plot helpers
+
+Every panel in every figure comes from one of these functions.
+
+```{r helpers-plots}
+# Keep only the genotypes for a figure, in the figure's order
+keep_genotypes <- function(data, genotypes) {
+  data %>%
+    filter(Genotype %in% genotypes) %>%
+    mutate(Genotype = factor(as.character(Genotype), levels = genotypes))
+}
+
+# --- Clinical score over time (mean +/- SEM) ----------------------------------
+plot_scores <- function(score_summary, genotypes, x_by = 5) {
+  d <- keep_genotypes(score_summary, genotypes)
+  ggplot(d, aes(Day, Mean_score, colour = Genotype, group = Genotype)) +
+    geom_line(linewidth = 0.6) +
+    geom_errorbar(aes(ymin = Mean_score - SEM, ymax = Mean_score + SEM),
+                  width = 0.5, linewidth = 0.4) +
+    geom_point(size = 1.5) +
+    scale_genotype("colour") +
+    scale_x_continuous(breaks = seq(0, max(d$Day), by = x_by)) +
+    coord_cartesian(ylim = c(0, score_axis_max)) +
+    labs(x = "Day", y = "Clinical Score")
+}
+
+# --- Bar (mean +/- SEM) with every animal as a point --------------------------
+#   y        : name of the column to plot
+#   cld      : optional letter table (Group, Letter) from a stats helper
+#   note     : optional text (e.g. a p-value) drawn in the top-right corner
+#   x_labels : TRUE writes genotype names under the bars; FALSE leaves them
+#              blank (use when the figure has a genotype legend)
+plot_bar <- function(data, y, ylab, genotypes, cld = NULL, note = NULL,
+                     x_labels = FALSE, y_breaks = waiver()) {
+  d <- keep_genotypes(data, genotypes) %>% filter(!is.na(.data[[y]]))
+  p <- ggplot(d, aes(Genotype, .data[[y]], fill = Genotype)) +
+    stat_summary(fun = mean, geom = "bar", colour = "black",
+                 alpha = bar_alpha, linewidth = bar_outline) +
+    stat_summary(fun.data = mean_se, geom = "errorbar", colour = "black",
+                 width = errorbar_width, linewidth = errorbar_line) +
+    geom_point(position = position_jitter(width = 0.2, height = 0, seed = 1),
+               shape = 21, fill = point_fill, colour = "black",
+               size = point_size, show.legend = FALSE) +
+    scale_genotype("fill") +
+    scale_x_discrete(drop = FALSE, labels = label_genotype) +
+    scale_y_continuous(breaks = y_breaks, limits = c(0, NA),
+                       expand = expansion(mult = c(0, 0.12))) +
+    labs(x = NULL, y = ylab)
+
+  if (!is.null(cld)) {
+    # Letter sits above the highest point (or error bar) of each group
+    letter_pos <- d %>%
+      group_by(Genotype) %>%
+      summarise(y_top = max(max(.data[[y]]),
+                            mean(.data[[y]]) + sd(.data[[y]]) / sqrt(n()),
+                            na.rm = TRUE),
+                .groups = "drop") %>%
+      mutate(Group = as.character(Genotype)) %>%
+      inner_join(cld, by = "Group")
+    p <- p + geom_text(data = letter_pos, aes(Genotype, y_top, label = Letter),
+                       inherit.aes = FALSE, vjust = -0.6, size = text_size,
+                       fontface = "bold")
+  }
+  if (!is.null(note)) {
+    p <- p + annotate("text", x = Inf, y = Inf, label = note, hjust = 1.05,
+                      vjust = 1.3, size = text_size * 0.9)
+  }
+  if (x_labels) {
+    p + theme(axis.text.x = element_text(angle = 30, hjust = 1))
+  } else {
+    p + theme(axis.text.x = element_blank())
+  }
+}
+
+# --- Kaplan-Meier incidence curve with percent incidence labels ---------------
+# Step data: cumulative % of animals that have reached onset, per genotype
+km_curve_data <- function(animals, genotypes) {
+  d <- keep_genotypes(animals, genotypes)
+  end_day <- max(d$KM_time)
+  d %>%
+    group_by(Genotype) %>%
+    group_modify(function(.x, .y) {
+      fit <- survfit(Surv(KM_time, KM_event) ~ 1, data = .x)
+      tibble(Day = c(0, fit$time, end_day),
+             Incidence_pct = 100 * c(0, 1 - fit$surv, 1 - fit$surv[length(fit$surv)]))
+    }) %>%
+    ungroup()
+}
+
+# Number and percentage of animals that developed EAE, per genotype
+incidence_table <- function(animals, genotypes) {
+  keep_genotypes(animals, genotypes) %>%
+    group_by(Genotype) %>%
+    summarise(N_animals = n(), N_developed = sum(Developed),
+              Incidence_pct = 100 * mean(Developed), .groups = "drop")
+}
+
+plot_km <- function(animals, genotypes, offsets = km_offsets, x_by = 5) {
+  curves <- km_curve_data(animals, genotypes) %>%
+    mutate(Offset = coalesce(unname(offsets[as.character(Genotype)]), 0),
+           Plot_pct = Incidence_pct + Offset)
+  end_day <- max(curves$Day)
+  # Label = % of animals that developed EAE, placed at the end of each curve
+  ends <- curves %>%
+    group_by(Genotype) %>%
+    slice_tail(n = 1) %>%
+    ungroup() %>%
+    left_join(incidence_table(animals, genotypes), by = "Genotype") %>%
+    mutate(Label = sprintf("%.0f%%", Incidence_pct.y))
+
+  ggplot(curves, aes(Day, Plot_pct, colour = Genotype)) +
+    geom_step(linewidth = 1) +
+    ggrepel::geom_text_repel(
+      data = ends, aes(x = Day, y = Plot_pct, label = Label),
+      direction = "y", hjust = 0, nudge_x = end_day * 0.04,
+      xlim = c(end_day * 1.02, NA), min.segment.length = 0, segment.size = 0.3,
+      box.padding = 0.1, point.padding = 0, size = text_size * 0.9,
+      fontface = "bold", show.legend = FALSE, seed = 1
+    ) +
+    scale_genotype("colour") +
+    scale_x_continuous(breaks = seq(0, end_day, by = x_by),
+                       limits = c(0, end_day * 1.18),
+                       expand = expansion(mult = c(0.01, 0))) +
+    scale_y_continuous(breaks = seq(0, 100, by = 25)) +
+    coord_cartesian(ylim = c(0, 105)) +
+    labs(x = "Day", y = "EAE Incidence (%)")
+}
+
+# --- Stacked percent-incidence bar (Figures S2 and 4) -------------------------
+plot_incidence_bar <- function(animals, genotypes, cld = NULL) {
+  d <- incidence_table(animals, genotypes) %>%
+    mutate(`Developed EAE` = Incidence_pct,
+           `Did not develop EAE` = 100 - Incidence_pct) %>%
+    pivot_longer(c(`Developed EAE`, `Did not develop EAE`),
+                 names_to = "Status", values_to = "Percent") %>%
+    mutate(Status = factor(Status, levels = names(incidence_colors)))
+  p <- ggplot(d, aes(Genotype, Percent, fill = Status)) +
+    geom_col(colour = "black", linewidth = bar_outline) +
+    geom_text(data = filter(d, Percent > 0),
+              aes(label = sprintf("%.0f%%", Percent)),
+              position = position_stack(vjust = 0.5), colour = "white",
+              fontface = "bold", size = text_size) +
+    scale_fill_manual(values = incidence_colors, name = NULL) +
+    scale_x_discrete(labels = label_genotype) +
+    scale_y_continuous(breaks = seq(0, 100, by = 25), limits = c(0, NA),
+                       expand = expansion(mult = c(0, 0.12))) +
+    labs(x = NULL, y = "EAE Incidence (%)") +
+    theme(axis.text.x = element_text(angle = 30, hjust = 1))
+  if (!is.null(cld)) {
+    letter_pos <- cld %>%
+      filter(Group %in% genotypes) %>%
+      mutate(Genotype = factor(Group, levels = genotypes))
+    p <- p + geom_text(data = letter_pos, aes(Genotype, 100, label = Letter),
+                       inherit.aes = FALSE, vjust = -0.6, size = text_size,
+                       fontface = "bold")
+  }
+  p
+}
+
+# --- Stimulation index: Genotype x treatment bars (Figure 3c, d) --------------
+plot_stim_index <- function(data, ylab, genotypes, cld = NULL) {
+  d <- keep_genotypes(data, genotypes)
+  dodge <- position_dodge(width = 0.9)
+  p <- ggplot(d, aes(Genotype, value, fill = treatment)) +
+    stat_summary(fun = mean, geom = "bar", colour = "black", alpha = bar_alpha,
+                 linewidth = bar_outline, position = dodge) +
+    stat_summary(fun.data = mean_se, geom = "errorbar", colour = "black",
+                 width = errorbar_width, linewidth = errorbar_line, position = dodge) +
+    # shape is mapped to treatment only so the points dodge with their bars;
+    # both treatments use the same symbol (21 = filled circle).
+    geom_point(aes(shape = treatment), fill = point_fill,
+               colour = "black", size = point_size, show.legend = FALSE,
+               position = position_jitterdodge(jitter.width = 0.2, jitter.height = 0,
+                                               dodge.width = 0.9, seed = 1)) +
+    scale_shape_manual(values = c(21, 21), guide = "none") +
+    scale_fill_manual(values = treatment_colors, name = NULL) +
+    scale_x_discrete(labels = label_genotype) +
+    scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.12))) +
+    labs(x = NULL, y = ylab) +
+    theme(axis.text.x = element_text(angle = 30, hjust = 1))
+  if (!is.null(cld)) {
+    letter_pos <- d %>%
+      group_by(Genotype, treatment) %>%
+      summarise(y_top = max(max(value), mean(value) + sd(value) / sqrt(n()),
+                            na.rm = TRUE), .groups = "drop") %>%
+      mutate(Genotype_chr = as.character(Genotype),
+             treatment_chr = as.character(treatment)) %>%
+      inner_join(cld %>% select(Genotype_chr = Genotype, treatment_chr = treatment, Letter),
+                 by = c("Genotype_chr", "treatment_chr"))
+    p <- p + geom_text(data = letter_pos,
+                       aes(Genotype, y_top, label = Letter, group = treatment),
+                       inherit.aes = FALSE, position = dodge, vjust = -0.6,
+                       size = text_size, fontface = "bold")
+  }
+  p
+}
+
+# --- Stand-alone genotype legend panel ----------------------------------------
+# Drawn as its own panel so one legend serves all panels of a figure.
+plot_genotype_legend <- function(genotypes) {
+  n <- length(genotypes)
+  d <- tibble(
+    Genotype = factor(genotypes, levels = genotypes),
+    Row      = rev(seq_len(n)),
+    Label    = map_chr(genotypes, ~ paste(deparse(genotype_labels[[.x]], width.cutoff = 500),
+                                          collapse = ""))
+  )
+  ggplot(d, aes(y = Row)) +
+    geom_point(aes(x = 0, fill = Genotype), shape = 22, size = 6,
+               colour = "black", alpha = bar_alpha) +
+    geom_text(aes(x = 0.07, label = Label), parse = TRUE, hjust = 0, size = text_size) +
+    scale_fill_manual(values = genotype_colors, guide = "none") +
+    scale_x_continuous(limits = c(-0.05, 1)) +
+    scale_y_continuous(limits = c(n - max(n, 13), n + 1)) +
+    theme_void()
+}
+
+# --- Assemble panels and save ---------------------------------------------------
+# Panels named "legend" get no letter.
+assemble_figure <- function(panels, ncol) {
+  is_legend <- names(panels) == "legend"
+  labels <- rep("", length(panels))
+  labels[!is_legend] <- paste0(LETTERS[seq_len(sum(!is_legend))], ".")
+  # Extra margin so the panel letters do not sit on top of the axis text
+  panels <- map(panels, ~ .x + theme(plot.margin = margin(t = 22, r = 10, b = 8, l = 16)))
+  plot_grid(plotlist = panels, ncol = ncol, labels = labels,
+            label_size = panel_label_size, align = "hv", axis = "tblr")
+}
+
+save_figure <- function(figure, file_stub, size) {
+  for (ext in figure_formats) {
+    ggsave(file.path(dir_figures, paste0(file_stub, ".", ext)), plot = figure,
+           width = size[["width"]], height = size[["height"]], units = "in",
+           dpi = figure_dpi, bg = "white")
+  }
+  invisible(figure)
+}
+```
+
+# 4. Data import and tidying
+
+## 4.1 Import the clinical scores
+
+```{r import-scores}
+raw_scores <- read_excel(raw_path("scores"), sheet = "Transformed")
+
+glimpse(raw_scores[, 1:min(8, ncol(raw_scores))])
+```
+
+## 4.2 Clean and reshape to long format
+
+1. Drop genotypes with too few animals.
+2. Round quarter-step scores (0.25 down, 0.75 up).
+3. Reshape to one row per animal per day, with `Day` kept numeric.
+
+```{r tidy-scores}
+day_columns <- "^Day[ _.]?\\d+$"   # Day0, Day1, ... (and nothing else)
+parse_day   <- function(x) as.numeric(str_extract(x, "\\d+$"))   # "Day12" -> 12
+if (!any(grepl(day_columns, names(raw_scores), ignore.case = TRUE))) {
+  stop("No score columns named Day0, Day1, ... were found in the score sheet.")
+}
+
+scores_wide <- raw_scores %>%
+  filter(!Genotype %in% excluded_genotypes) %>%
+  mutate(across(matches(day_columns), ~ round_quarter_scores(as.numeric(.x))),
+         Cohort   = as.character(Cohort),
+         AnimalID = as.character(AnimalID))
+
+# Every genotype in the data must be defined in the paper theme
+unknown_genotypes <- setdiff(unique(scores_wide$Genotype), genotype_levels)
+if (length(unknown_genotypes) > 0) {
+  stop("Genotypes in the data that are not in genotype_levels (section 2): ",
+       paste(unknown_genotypes, collapse = ", "))
+}
+
+scores_long <- scores_wide %>%
+  pivot_longer(matches(day_columns), names_to = "Day", values_to = "Score") %>%
+  mutate(Day      = parse_day(Day),
+         Genotype = factor(Genotype, levels = genotype_levels))
+```
+
+## 4.3 Split into the analysis datasets
+
+```{r split-datasets}
+# Main dataset: Figures S1, 1 and 2
+main_long <- scores_long %>%
+  filter(!Cohort %in% main_excluded_cohorts, !Day %in% main_excluded_days) %>%
+  mutate(Genotype = droplevels(Genotype))
+
+# Double-Cre dataset: Figure 4
+double_cre_long <- scores_long %>%
+  filter(Cohort %in% double_cre_cohort, !Day %in% double_cre_excluded_days)
+
+save_processed(main_long, "EAE_scores_long_main_dataset")
+```
+
+## 4.4 Quality checks
+
+```{r quality-checks}
+# Animals per genotype and cohort in the main dataset
+main_long %>%
+  distinct(AnimalID, Genotype, Cohort) %>%
+  count(Genotype, Cohort) %>%
+  pivot_wider(names_from = Cohort, values_from = n, values_fill = 0,
+              names_prefix = "Cohort_")
+
+# Each AnimalID should appear once. Zero rows = good.
+main_long %>%
+  distinct(AnimalID, Genotype, Cohort) %>%
+  count(AnimalID, name = "Times_listed") %>%
+  filter(Times_listed > 1)
+
+# Animals with days that were not scored. Zero rows = complete follow-up.
+main_long %>%
+  group_by(AnimalID, Genotype, Cohort) %>%
+  summarise(Days_missing = sum(is.na(Score)), .groups = "drop") %>%
+  filter(Days_missing > 0)
+```
+
+# 5. Disease readouts (main dataset)
+
+```{r readouts-main}
+# Mean +/- SEM clinical score per genotype per day (panel A)
+score_summary <- summarise_scores(main_long)
+
+# One row per animal: AUC, onset, peak score, time-to-onset (panels B and C)
+animals <- summarise_animals(main_long)
+
+# Only animals that developed EAE (panels D and E)
+animals_with_eae <- animals %>% filter(Developed)
+
+# Genotypes present in the main dataset, in master order
+figS1_genotypes <- levels(droplevels(animals$Genotype))
+
+save_processed(animals, "EAE_per_animal_readouts_main_dataset")
+head(animals)
+```
+
+# 6. Statistics - all genotypes
+
+The tests are run **once, on all genotypes together**. Figure S1 shows every
+group; Figures 1 and 2 show subsets of the same analysis and carry the same
+letters. P-values are Bonferroni-adjusted across all pairs of genotypes.
+
+| Panel | Readout                               | Animals            | Test                                   |
+|-------|---------------------------------------|--------------------|----------------------------------------|
+| B     | AUC                                   | all                | Kruskal-Wallis, Dunn's test            |
+| C     | Time to onset / incidence             | all                | log-rank; Firth logistic regression    |
+| D     | Peak score                            | developed EAE only | Kruskal-Wallis, Dunn's test            |
+| E     | Onset day                             | developed EAE only | Kruskal-Wallis, Dunn's test            |
+
+## 6.1 Normality checks
+
+```{r stats-main-normality, fig.width=9, fig.height=3.5}
+normality_main <- list(
+  auc   = check_normality(animals, "AUC", "AUC", "All animals"),
+  peak  = check_normality(animals_with_eae, "Peak_score", "Peak score", "Animals that developed EAE"),
+  onset = check_normality(animals_with_eae, "Onset_day", "Onset day", "Animals that developed EAE")
+)
+walk(normality_main, ~ print(.x$plot))
+map_dfr(normality_main, "table")
+```
+
+## 6.2 Group comparisons
+
+```{r stats-main}
+stats_main <- list(
+  auc     = run_kw_dunn(animals, "AUC", "AUC", "All animals", adjust = "bonferroni"),
+  peak    = run_kw_dunn(animals_with_eae, "Peak_score", "Peak score",
+                        "Animals that developed EAE", adjust = "bonferroni"),
+  onset   = run_kw_dunn(animals_with_eae, "Onset_day", "Onset day",
+                        "Animals that developed EAE", adjust = "bonferroni"),
+  logrank = run_logrank(animals, "All animals", adjust = "bonferroni"),
+  firth   = run_firth(animals, "All animals", adjust = "bonferroni")
+)
+
+# Omnibus tests
+map_dfr(stats_main, "overall")
+```
+
+```{r stats-main-letters}
+# Letters shown on the figures (groups sharing a letter do not differ)
+list(AUC = stats_main$auc$cld, Peak_score = stats_main$peak$cld,
+     Onset_day = stats_main$onset$cld) %>%
+  imap(~ rename(.x, !!.y := Letter)) %>%
+  reduce(full_join, by = "Group")
+```
+
+# 7. Figure builder for Figures S1, 1 and 2
+
+One function builds the five panels plus the legend for any set of genotypes,
+saves the data behind each panel, and saves the figure. Figures S1, 1 and 2 are
+therefore identical in construction and differ only in which genotypes are shown.
+
+```{r disease-figure-builder}
+build_disease_figure <- function(file_stub, genotypes) {
+  id_cols <- c("AnimalID", "Genotype", "Cohort")
+
+  # Data behind each panel (restricted to this figure's genotypes)
+  panel_data <- list(
+    A_clinical_scores   = keep_genotypes(score_summary, genotypes),
+    B_AUC               = keep_genotypes(animals, genotypes) %>%
+      select(all_of(id_cols), AUC),
+    C_incidence_animals = keep_genotypes(animals, genotypes) %>%
+      select(all_of(id_cols), Developed, Onset_day, KM_time, KM_event),
+    C_incidence_curve   = km_curve_data(animals, genotypes),
+    C_incidence_percent = incidence_table(animals, genotypes),
+    D_peak_score_EAEonly = keep_genotypes(animals_with_eae, genotypes) %>%
+      select(all_of(id_cols), Peak_score),
+    E_onset_day_EAEonly  = keep_genotypes(animals_with_eae, genotypes) %>%
+      select(all_of(id_cols), Onset_day)
+  )
+  iwalk(panel_data, ~ save_processed(.x, paste0(file_stub, "_", .y)))
+
+  panels <- list(
+    A = plot_scores(score_summary, genotypes) + no_legend,
+    B = plot_bar(animals, "AUC", "AUC", genotypes, cld = stats_main$auc$cld) + no_legend,
+    C = plot_km(animals, genotypes) + no_legend,
+    D = plot_bar(animals_with_eae, "Peak_score", "Peak Score (animals with EAE)",
+                 genotypes, cld = stats_main$peak$cld, y_breaks = peak_axis_breaks) + no_legend,
+    E = plot_bar(animals_with_eae, "Onset_day", "Day of Onset (animals with EAE)",
+                 genotypes, cld = stats_main$onset$cld) + no_legend,
+    legend = plot_genotype_legend(genotypes)
+  )
+  figure <- assemble_figure(panels, ncol = 3)
+  save_figure(figure, file_stub, fig_size_3x2)
+  list(panels = panels, figure = figure, data = panel_data)
+}
+```
+
+# 8. Figure S1 - all genotypes
+
+```{r figure-S1, fig.width=15, fig.height=9.5}
+figS1 <- build_disease_figure("FigureS1", figS1_genotypes)
+figS1$figure
+```
+
+# 9. Figure 1 - endothelial IL-1R1
+
+Genotypes: `r paste(fig1_genotypes, collapse = ", ")`. Letters come from the
+all-genotype analysis in section 6.
+
+```{r figure-1, fig.width=15, fig.height=9.5}
+fig1 <- build_disease_figure("Figure1", fig1_genotypes)
+fig1$figure
+```
+
+# 10. Figure 2 - non-endothelial IL-1R1
+
+Genotypes: `r paste(fig2_genotypes, collapse = ", ")`. Letters come from the
+all-genotype analysis in section 6.
+
+```{r figure-2, fig.width=15, fig.height=9.5}
+fig2 <- build_disease_figure("Figure2", fig2_genotypes)
+fig2$figure
+```
+
+# 11. Figure S2 - gene dosage (GR/GR vs GR/r)
+
+## 11.1 Import and readouts
+
+```{r figS2-data}
+gene_dosage_raw <- read.csv(raw_path("gene_dosage"))
+
+# The first column ("genotype") holds the animal label, e.g. "... GR/GR ...".
+# If labels repeat, a row number is added so every animal stays separate.
+gene_dosage_long <- gene_dosage_raw %>%
+  rename(AnimalID = genotype) %>%
+  mutate(AnimalID = if (anyDuplicated(AnimalID) > 0) paste0(AnimalID, "_row", row_number()) else AnimalID,
+         Genotype = case_when(str_detect(AnimalID, "GR/GR") ~ "GR",
+                              str_detect(AnimalID, "GR/r")  ~ "G_r"),
+         Genotype = factor(Genotype, levels = figS2_genotypes),
+         Cohort   = "Gene dosage") %>%
+  pivot_longer(matches(day_columns), names_to = "Day", values_to = "Score") %>%
+  mutate(Day   = parse_day(Day),
+         Score = as.numeric(Score))
+
+scores_S2  <- summarise_scores(gene_dosage_long)
+animals_S2 <- summarise_animals(gene_dosage_long)
+```
+
+## 11.2 Statistics
+
+Two groups, so the Kruskal-Wallis test is the group comparison.
+
+```{r figS2-stats}
+stats_S2 <- list(
+  auc   = run_kw_dunn(animals_S2, "AUC", "AUC", "All animals", adjust = "bonferroni"),
+  onset = run_kw_dunn(animals_S2, "Onset_day_capped", "Onset day (no EAE = last study day)",
+                      "All animals", adjust = "bonferroni"),
+  peak  = run_kw_dunn(animals_S2, "Peak_score", "Peak score", "All animals", adjust = "bonferroni"),
+  peak_day = run_kw_dunn(animals_S2, "Peak_day", "Day of peak score", "All animals", adjust = "bonferroni"),
+  firth = run_firth(animals_S2, "All animals", adjust = "bonferroni")
+)
+normality_S2 <- list(
+  auc   = check_normality(animals_S2, "AUC", "AUC", "All animals"),
+  onset = check_normality(animals_S2, "Onset_day_capped", "Onset day", "All animals"),
+  peak  = check_normality(animals_S2, "Peak_score", "Peak score", "All animals"),
+  peak_day = check_normality(animals_S2, "Peak_day", "Day of peak score", "All animals")
+)
+map_dfr(stats_S2, "overall")
+
+# Text shown on each panel
+kw_note <- function(result) {
+  paste0("Kruskal-Wallis, p = ", signif(result$overall$p_value, 2))
+}
+```
+
+## 11.3 Figure
+
+```{r figure-S2, fig.width=15, fig.height=9.5}
+id_cols <- c("AnimalID", "Genotype", "Cohort")
+panels_S2 <- list(
+  A = plot_scores(scores_S2, figS2_genotypes) + legend_below(),
+  B = plot_bar(animals_S2, "AUC", "AUC", figS2_genotypes,
+               note = kw_note(stats_S2$auc), x_labels = TRUE) + no_legend,
+  C = plot_bar(animals_S2, "Onset_day_capped", "Day of Disease Onset", figS2_genotypes,
+               note = kw_note(stats_S2$onset), x_labels = TRUE) + no_legend,
+  D = plot_incidence_bar(animals_S2, figS2_genotypes) + no_legend,
+  E = plot_bar(animals_S2, "Peak_score", "Peak Disease Score", figS2_genotypes,
+               note = kw_note(stats_S2$peak), x_labels = TRUE,
+               y_breaks = peak_axis_breaks) + no_legend,
+  F = plot_bar(animals_S2, "Peak_day", "Day of Peak Score", figS2_genotypes,
+               note = kw_note(stats_S2$peak_day), x_labels = TRUE) + no_legend
+)
+figS2 <- assemble_figure(panels_S2, ncol = 3)
+save_figure(figS2, "FigureS2", fig_size_3x2)
+
+save_processed(scores_S2, "FigureS2_A_clinical_scores")
+save_processed(animals_S2 %>% select(all_of(id_cols), AUC), "FigureS2_B_AUC")
+save_processed(animals_S2 %>% select(all_of(id_cols), Developed, Onset_day, Onset_day_capped),
+               "FigureS2_C_onset_day")
+save_processed(incidence_table(animals_S2, figS2_genotypes), "FigureS2_D_incidence_percent")
+save_processed(animals_S2 %>% select(all_of(id_cols), Peak_score), "FigureS2_E_peak_score")
+save_processed(animals_S2 %>% select(all_of(id_cols), Peak_day), "FigureS2_F_peak_day")
+
+figS2
+```
+
+# 12. Figure 3 - cell proliferation
+
+## 12.1 Clinical scores of the proliferation cohort (panels a, b)
+
+```{r fig3-scores-data}
+# Genotype names as written in the proliferation file -> names used in this paper
+prolif_genotype_key <- c(
+  "Tie2cre r/r" = "Tie", "Tie2CreR1r/r" = "Tie", "Tie2r/r" = "Tie",
+  "GR/GR" = "GR", "IL-1R1GR/GR" = "GR",
+  "R1r/r" = "rr", "r/r" = "rr", "IL-1R1r/r" = "rr",
+  "Vglut2CreR1r/r" = "Vglut", "CD4CreR1r/r" = "CD", "Cx3Cr1r/r" = "CXC",
+  "Tie2f/f" = "Tie2flox", "CAMKIICreR1r/r" = "CamK", "Cx3Cr1f/f" = "CXCflox"
+)
+
+prolif_long <- read_excel(raw_path("prolif_scores")) %>%
+  select(Mouse_Number, Cohort, Genotype, matches(day_columns)) %>%
+  mutate(AnimalID = paste0(Mouse_Number, Genotype),
+         Genotype = coalesce(unname(prolif_genotype_key[Genotype]), Genotype),
+         Cohort   = as.character(Cohort)) %>%
+  filter(Genotype %in% fig3_genotypes) %>%
+  mutate(Genotype = factor(Genotype, levels = fig3_genotypes)) %>%
+  pivot_longer(matches(day_columns), names_to = "Day", values_to = "Score") %>%
+  mutate(Day   = parse_day(Day),
+         Score = as.numeric(Score))
+
+scores_F3  <- summarise_scores(prolif_long)
+animals_F3 <- summarise_animals(prolif_long)
+
+normality_F3_auc <- check_normality(animals_F3, "AUC", "Clinical-score AUC", "Proliferation cohort")
+stats_F3_auc <- run_kw_dunn(animals_F3, "AUC", "Clinical-score AUC",
+                            "Proliferation cohort", adjust = "bh")
+stats_F3_auc$overall
+```
+
+## 12.2 Stimulation index: spleen (panel c) and CNS (panel d)
+
+```{r fig3-stim-data}
+# Files have one row per treatment and one column per animal. Genotype is read
+# from the animal (column) name.
+read_stim_index <- function(key) {
+  kept_treatments <- names(treatment_colors)
+  raw <- read.csv(raw_path(key)) %>% rename(treatment = 1)
+  dropped <- setdiff(raw$treatment, kept_treatments)
+  if (length(dropped) > 0) {
+    message(raw_files[[key]], ": rows not analysed - ", paste(dropped, collapse = ", "))
+  }
+  raw %>%
+    filter(treatment %in% kept_treatments) %>%
+    mutate(across(-treatment, as.numeric)) %>%
+    pivot_longer(-treatment, names_to = "AnimalID", values_to = "value",
+                 values_drop_na = TRUE) %>%
+    mutate(
+      Genotype = case_when(
+        str_detect(AnimalID, "GR.GR")         ~ "GR",
+        str_detect(AnimalID, "IL1R1r.r")      ~ "rr",
+        str_detect(AnimalID, "CD4Cre.R1r.r")  ~ "CD",
+        str_detect(AnimalID, "Tie2Cre.R1r.r") ~ "Tie"
+      ),
+      Genotype  = factor(Genotype, levels = fig3_genotypes),
+      treatment = factor(treatment, levels = kept_treatments)
+    ) %>%
+    filter(!is.na(Genotype))
+}
+
+spleen_index <- read_stim_index("spleen_index")
+cns_index    <- read_stim_index("cns_index")
+
+summarise_stim <- function(data) {
+  data %>%
+    group_by(Genotype, treatment) %>%
+    summarise(N = n(), Mean = mean(value), SD = sd(value), SEM = SD / sqrt(N),
+              .groups = "drop")
+}
+```
+
+Residuals are not normally distributed, so the two-factor design is analysed
+with the Aligned Rank Transform (a non-parametric factorial ANOVA), followed by
+Benjamini-Hochberg-adjusted contrasts between all Genotype x treatment cells.
+
+```{r fig3-stim-stats, fig.width=9, fig.height=3.5}
+normality_F3 <- list(
+  auc    = normality_F3_auc,
+  spleen = check_normality(spleen_index, "value", "Spleen stimulation index",
+                           "Proliferation cohort", rhs = "Genotype * treatment"),
+  cns    = check_normality(cns_index, "value", "CNS stimulation index",
+                           "Proliferation cohort", rhs = "Genotype * treatment")
+)
+walk(normality_F3, ~ print(.x$plot))
+
+stats_F3 <- list(
+  auc    = stats_F3_auc,
+  spleen = run_art(spleen_index, "Spleen stimulation index", "Proliferation cohort", adjust = "bh"),
+  cns    = run_art(cns_index, "CNS stimulation index", "Proliferation cohort", adjust = "bh")
+)
+bind_rows(stats_F3$spleen$overall, stats_F3$cns$overall)
+```
+
+## 12.3 Figure
+
+```{r figure-3, fig.width=11, fig.height=9.5}
+panels_F3 <- list(
+  A = plot_scores(scores_F3, fig3_genotypes, x_by = 2) + legend_below(),
+  B = plot_bar(animals_F3, "AUC", "AUC", fig3_genotypes, cld = stats_F3$auc$cld,
+               x_labels = TRUE) + no_legend,
+  C = plot_stim_index(spleen_index, "Spleen Stimulation Index", fig3_genotypes,
+                      cld = stats_F3$spleen$cld) + legend_above(),
+  D = plot_stim_index(cns_index, "CNS Stimulation Index", fig3_genotypes,
+                      cld = stats_F3$cns$cld) + legend_above()
+)
+fig3 <- assemble_figure(panels_F3, ncol = 2)
+save_figure(fig3, "Figure3", fig_size_2x2)
+
+save_processed(scores_F3, "Figure3_A_clinical_scores")
+save_processed(animals_F3 %>% select(AnimalID, Genotype, Cohort, AUC), "Figure3_B_AUC")
+save_processed(spleen_index, "Figure3_C_spleen_stimulation_index")
+save_processed(cns_index, "Figure3_D_CNS_stimulation_index")
+
+fig3
+```
+
+# 13. Figure 4 - endothelial and T-cell IL-1R1 (double Cre, cohort 17)
+
+## 13.1 Readouts
+
+```{r fig4-data}
+other_genotypes <- setdiff(unique(as.character(double_cre_long$Genotype)), fig4_genotypes)
+if (length(other_genotypes) > 0) {
+  message("Cohort ", double_cre_cohort, " genotypes not used in Figure 4: ",
+          paste(other_genotypes, collapse = ", "))
+}
+
+double_cre_long <- keep_genotypes(double_cre_long, fig4_genotypes)
+scores_F4  <- summarise_scores(double_cre_long)
+animals_F4 <- summarise_animals(double_cre_long)
+```
+
+## 13.2 Statistics
+
+Kruskal-Wallis with Dunn's test (Benjamini-Hochberg) for the continuous
+readouts; Firth logistic regression for incidence.
+
+```{r fig4-stats}
+stats_F4 <- list(
+  auc   = run_kw_dunn(animals_F4, "AUC", "AUC", "All animals", adjust = "bh"),
+  onset = run_kw_dunn(animals_F4, "Onset_day_capped", "Onset day (no EAE = last study day)",
+                      "All animals", adjust = "bh"),
+  peak  = run_kw_dunn(animals_F4, "Peak_score", "Peak score", "All animals", adjust = "bh"),
+  peak_day = run_kw_dunn(animals_F4, "Peak_day", "Day of peak score", "All animals", adjust = "bh"),
+  firth = run_firth(animals_F4, "All animals", adjust = "bh")
+)
+normality_F4 <- list(
+  auc   = check_normality(animals_F4, "AUC", "AUC", "All animals"),
+  onset = check_normality(animals_F4, "Onset_day_capped", "Onset day", "All animals"),
+  peak  = check_normality(animals_F4, "Peak_score", "Peak score", "All animals"),
+  peak_day = check_normality(animals_F4, "Peak_day", "Day of peak score", "All animals")
+)
+map_dfr(stats_F4, "overall")
+```
+
+## 13.3 Figure
+
+```{r figure-4, fig.width=15, fig.height=9.5}
+panels_F4 <- list(
+  A = plot_scores(scores_F4, fig4_genotypes) + legend_below(),
+  B = plot_bar(animals_F4, "AUC", "AUC", fig4_genotypes,
+               cld = stats_F4$auc$cld, x_labels = TRUE) + no_legend,
+  C = plot_bar(animals_F4, "Onset_day_capped", "Day of Disease Onset", fig4_genotypes,
+               cld = stats_F4$onset$cld, x_labels = TRUE) + no_legend,
+  D = plot_incidence_bar(animals_F4, fig4_genotypes, cld = stats_F4$firth$cld) + no_legend,
+  E = plot_bar(animals_F4, "Peak_score", "Peak Disease Score", fig4_genotypes,
+               cld = stats_F4$peak$cld, x_labels = TRUE,
+               y_breaks = peak_axis_breaks) + no_legend,
+  F = plot_bar(animals_F4, "Peak_day", "Day of Peak Score", fig4_genotypes,
+               cld = stats_F4$peak_day$cld, x_labels = TRUE) + no_legend
+)
+fig4 <- assemble_figure(panels_F4, ncol = 3)
+save_figure(fig4, "Figure4", fig_size_3x2)
+
+save_processed(scores_F4, "Figure4_A_clinical_scores")
+save_processed(animals_F4 %>% select(all_of(id_cols), AUC), "Figure4_B_AUC")
+save_processed(animals_F4 %>% select(all_of(id_cols), Developed, Onset_day, Onset_day_capped),
+               "Figure4_C_onset_day")
+save_processed(incidence_table(animals_F4, fig4_genotypes), "Figure4_D_incidence_percent")
+save_processed(animals_F4 %>% select(all_of(id_cols), Peak_score), "Figure4_E_peak_score")
+save_processed(animals_F4 %>% select(all_of(id_cols), Peak_day), "Figure4_F_peak_day")
+
+fig4
+```
+
+# 14. Statistics workbook
+
+All statistics go into one Excel file, one sheet per figure, plus a `README`
+sheet that explains the sheets, the tests and the settings used.
+
+Each figure sheet is laid out the same way, top to bottom:
+
+1. group summary (n, mean, SD, SEM, incidence),
+2. normality checks,
+3. overall (omnibus) tests,
+4. letters shown on the figure,
+5. pairwise comparisons with raw and adjusted p-values.
+
+## 14.1 Collect the tables
+
+```{r workbook-tables}
+# Stack one element ("overall", "pairwise", ...) from a list of test results
+stack <- function(results, element) map_dfr(results, element)
+
+# Letters from several tests side by side: one row per group
+letters_wide <- function(results) {
+  results %>%
+    imap(~ rename(.x$cld[, c("Group", "Letter")], !!.y := Letter)) %>%
+    reduce(full_join, by = "Group")
+}
+
+# Keep only comparisons between genotypes shown in a figure
+within_figure <- function(pairwise, genotypes) {
+  pairwise %>% filter(Group1 %in% genotypes, Group2 %in% genotypes)
+}
+
+summary_main <- summarise_genotypes(animals)
+summary_S2   <- summarise_genotypes(animals_S2)
+summary_F3   <- summarise_genotypes(animals_F3)
+summary_F4   <- summarise_genotypes(animals_F4)
+
+continuous_main <- stats_main[c("auc", "peak", "onset")]
+letters_main <- letters_wide(list(
+  AUC = stats_main$auc, Peak_score_EAEonly = stats_main$peak,
+  Onset_day_EAEonly = stats_main$onset, Time_to_onset_logrank = stats_main$logrank,
+  Incidence_Firth = stats_main$firth
+))
+```
+
+## 14.2 Workbook formatting helpers
+
+```{r workbook-helpers}
+style_title   <- createStyle(fontSize = 14, fontColour = "#FFFFFF", fgFill = "#1F4E78",
+                             textDecoration = "bold", valign = "center")
+style_section <- createStyle(fontSize = 12, fontColour = "#FFFFFF", fgFill = "#5B9BD5",
+                             textDecoration = "bold")
+style_note    <- createStyle(textDecoration = "italic", fontColour = "#404040")
+style_header  <- createStyle(fontColour = "#FFFFFF", fgFill = "#4472C4",
+                             textDecoration = "bold", halign = "center",
+                             valign = "center", wrapText = TRUE, border = "Bottom")
+style_number  <- createStyle(numFmt = "0.000")
+style_p       <- createStyle(numFmt = "[<0.0001]0.00E+00;0.0000")  # tiny p-values in scientific notation
+
+# One block of a sheet: a title, an optional note, and a table
+section <- function(title, data, note = NULL) list(title = title, data = data, note = note)
+
+# Write a sheet made of sections. Empty sections are skipped.
+add_stats_sheet <- function(wb, sheet, heading, sections) {
+  addWorksheet(wb, sheet)
+  writeData(wb, sheet, heading, startRow = 1, startCol = 1)
+  addStyle(wb, sheet, style_title, rows = 1, cols = 1:14, gridExpand = TRUE)
+  setRowHeights(wb, sheet, rows = 1, heights = 26)
+
+  row <- 3
+  widths <- rep(10, 40)
+  for (s in sections) {
+    if (is.null(s$data) || nrow(s$data) == 0) next
+    data <- as.data.frame(s$data) %>% mutate(across(where(is.factor), as.character))
+
+    writeData(wb, sheet, s$title, startRow = row, startCol = 1)
+    addStyle(wb, sheet, style_section, rows = row, cols = seq_len(ncol(data)), gridExpand = TRUE)
+    row <- row + 1
+    if (!is.null(s$note)) {
+      writeData(wb, sheet, s$note, startRow = row, startCol = 1)
+      addStyle(wb, sheet, style_note, rows = row, cols = 1)
+      row <- row + 1
+    }
+    writeData(wb, sheet, data, startRow = row, startCol = 1,
+              headerStyle = style_header, borders = "rows")
+
+    data_rows <- (row + 1):(row + nrow(data))
+    for (j in seq_along(data)) {
+      column <- data[[j]]
+      shown  <- as.character(column)
+      if (is.numeric(column)) {
+        if (grepl("^p_(value|raw|adjusted)$", names(data)[j])) {
+          addStyle(wb, sheet, style_p, rows = data_rows, cols = j, stack = TRUE)
+          shown <- "0.0000E+00"
+        } else if (any(column != round(column), na.rm = TRUE)) {
+          addStyle(wb, sheet, style_number, rows = data_rows, cols = j, stack = TRUE)
+          shown <- formatC(column, format = "f", digits = 3)
+        }
+      }
+      widths[j] <- max(widths[j], min(110, max(nchar(c(names(data)[j], shown)), na.rm = TRUE) + 2))
+    }
+    row <- row + nrow(data) + 3
+  }
+  setColWidths(wb, sheet, cols = seq_along(widths), widths = widths)
+  freezePane(wb, sheet, firstActiveRow = 2)
+  invisible(wb)
+}
+
+subset_note <- paste(
+  "Tests were run on all genotypes together (see sheet 'Figure S1'); this sheet",
+  "lists the groups and comparisons shown in this figure. Adjusted p-values are",
+  "corrected across all pairs of genotypes in the full analysis."
+)
+```
+
+## 14.3 Write the workbook
+
+```{r workbook-write}
+wb <- createWorkbook()
+
+# ---- README ---------------------------------------------------------------------
+readme_sheets <- tribble(
+  ~Sheet,       ~Contents,
+  "Figure S1",  "All genotypes: AUC (all animals), time to onset and incidence, peak score and onset day (animals that developed EAE)",
+  "Figure 1",   "Endothelial IL-1R1 genotypes: subset of the Figure S1 analysis",
+  "Figure 2",   "Non-endothelial IL-1R1 genotypes: subset of the Figure S1 analysis",
+  "Figure S2",  "Gene dosage, GR/GR vs GR/r",
+  "Figure 3",   "Proliferation cohort: clinical-score AUC, spleen and CNS stimulation index",
+  "Figure 4",   "Double-Cre cohort: AUC, onset day, incidence, peak score, day of peak score"
+)
+readme_terms <- tribble(
+  ~Term,                 ~Meaning,
+  "Developed EAE",       paste0("Clinical score >= ", onset_threshold, " on at least one day"),
+  "Onset day",           paste0("First day with a clinical score >= ", onset_threshold),
+  "EAEonly",             "Calculated only from animals that developed EAE",
+  "all",                 "Calculated from every animal, including those that never developed EAE",
+  "Onset_day_capped",    "Onset day, with animals that never developed EAE set to the last study day",
+  "AUC",                 "Area under the daily clinical-score curve (trapezoid rule)",
+  "Peak_day",            "First day on which an animal reached its peak score",
+  "Incidence_pct",       "Percentage of animals that developed EAE",
+  "Letter",              paste0("Compact letter display: groups sharing a letter are not significantly different (adjusted p >= ", alpha, ")"),
+  "p_raw / p_adjusted",  "P-value before / after correction for multiple comparisons (method in the Adjustment column)",
+  "Significance",        "ns: not significant; * p < 0.05; ** p < 0.01; *** p < 0.001; **** p < 0.0001 (adjusted p)",
+  "SEM",                 "Standard deviation divided by the square root of n"
+)
+readme_settings <- tribble(
+  ~Setting,                         ~Value,
+  "Onset threshold (score)",        as.character(onset_threshold),
+  "Significance level (alpha)",     as.character(alpha),
+  "P-values",                       "two-sided throughout",
+  "Genotypes excluded",             paste(excluded_genotypes, collapse = ", "),
+  "Cohorts excluded (main data)",   paste(main_excluded_cohorts, collapse = ", "),
+  "Workbook created",               format(Sys.time(), "%Y-%m-%d %H:%M"),
+  "R version",                      R.version.string
+)
+add_stats_sheet(wb, "README", "EAE disease progression - statistics for all figures", list(
+  section("Sheets in this workbook", readme_sheets),
+  section("Terms and column names", readme_terms),
+  section("Analysis settings", readme_settings)
+))
+
+# ---- Figure S1 --------------------------------------------------------------------
+add_stats_sheet(wb, "Figure S1", "Figure S1 - all genotypes", list(
+  section("Group summary", summary_main),
+  section("Normality checks", stack(normality_main, "table")),
+  section("Overall tests", stack(stats_main, "overall")),
+  section("Letters (groups sharing a letter are not significantly different)", letters_main),
+  section("Pairwise: Dunn's test (AUC, peak score, onset day)", stack(continuous_main, "pairwise")),
+  section("Pairwise: log-rank test on time to onset", stats_main$logrank$pairwise),
+  section("Pairwise: Firth logistic regression on incidence", stats_main$firth$pairwise),
+  section("Firth model estimate of incidence", stats_main$firth$estimates)
+))
+
+# ---- Figures 1 and 2 (subsets of the Figure S1 analysis) ---------------------------
+add_subset_sheet <- function(sheet, heading, genotypes) {
+  add_stats_sheet(wb, sheet, heading, list(
+    section("Group summary", summary_main %>% filter(Genotype %in% genotypes)),
+    section("Overall tests (all genotypes)", stack(stats_main, "overall"), note = subset_note),
+    section("Letters (from the all-genotype analysis)",
+            letters_main %>% filter(Group %in% genotypes)),
+    section("Pairwise: Dunn's test (AUC, peak score, onset day)",
+            within_figure(stack(continuous_main, "pairwise"), genotypes)),
+    section("Pairwise: log-rank test on time to onset",
+            within_figure(stats_main$logrank$pairwise, genotypes)),
+    section("Pairwise: Firth logistic regression on incidence",
+            within_figure(stats_main$firth$pairwise, genotypes))
+  ))
+}
+add_subset_sheet("Figure 1", "Figure 1 - endothelial IL-1R1", fig1_genotypes)
+add_subset_sheet("Figure 2", "Figure 2 - non-endothelial IL-1R1", fig2_genotypes)
+
+# ---- Figure S2 ----------------------------------------------------------------------
+add_stats_sheet(wb, "Figure S2", "Figure S2 - gene dosage (GR/GR vs GR/r)", list(
+  section("Group summary", summary_S2),
+  section("Normality checks", stack(normality_S2, "table")),
+  section("Overall tests", stack(stats_S2, "overall"),
+          note = "Two groups: the Kruskal-Wallis test is the group comparison. Incidence is tested only when the groups differ in outcome."),
+  section("Pairwise: Dunn's test", stack(stats_S2[c("auc", "onset", "peak", "peak_day")], "pairwise"))
+))
+
+# ---- Figure 3 -----------------------------------------------------------------------
+add_stats_sheet(wb, "Figure 3", "Figure 3 - proliferation cohort", list(
+  section("Group summary: clinical scores", summary_F3),
+  section("Group summary: spleen stimulation index", summarise_stim(spleen_index)),
+  section("Group summary: CNS stimulation index", summarise_stim(cns_index)),
+  section("Normality checks", stack(normality_F3, "table")),
+  section("Overall test: clinical-score AUC", stats_F3$auc$overall),
+  section("Overall tests: stimulation index (Aligned Rank Transform ANOVA)",
+          bind_rows(stats_F3$spleen$overall, stats_F3$cns$overall)),
+  section("Letters: clinical-score AUC", stats_F3$auc$cld),
+  section("Letters: spleen stimulation index", stats_F3$spleen$cld %>% select(Genotype, treatment, Letter)),
+  section("Letters: CNS stimulation index", stats_F3$cns$cld %>% select(Genotype, treatment, Letter)),
+  section("Pairwise: Dunn's test on clinical-score AUC", stats_F3$auc$pairwise),
+  section("Pairwise: spleen stimulation index", stats_F3$spleen$pairwise,
+          note = "Groups are written as Genotype,treatment."),
+  section("Pairwise: CNS stimulation index", stats_F3$cns$pairwise,
+          note = "Groups are written as Genotype,treatment.")
+))
+
+# ---- Figure 4 -----------------------------------------------------------------------
+continuous_F4 <- stats_F4[c("auc", "onset", "peak", "peak_day")]
+add_stats_sheet(wb, "Figure 4", "Figure 4 - endothelial and T-cell IL-1R1 (double Cre)", list(
+  section("Group summary", summary_F4),
+  section("Normality checks", stack(normality_F4, "table")),
+  section("Overall tests", stack(stats_F4, "overall")),
+  section("Letters (groups sharing a letter are not significantly different)",
+          letters_wide(list(AUC = stats_F4$auc, Onset_day = stats_F4$onset,
+                            Peak_score = stats_F4$peak, Peak_day = stats_F4$peak_day,
+                            Incidence_Firth = stats_F4$firth))),
+  section("Pairwise: Dunn's test", stack(continuous_F4, "pairwise")),
+  section("Pairwise: Firth logistic regression on incidence", stats_F4$firth$pairwise),
+  section("Firth model estimate of incidence", stats_F4$firth$estimates)
+))
+
+stats_file <- file.path(dir_stats, "EAE_DiseaseProg_Statistics.xlsx")
+saveWorkbook(wb, stats_file, overwrite = TRUE)   # close the file in Excel before re-running
+stats_file
+```
+
+# 15. Outputs and session information
+
+```{r outputs}
+tibble(
+  Output = c("Figures", "Processed data (one CSV per panel)", "Statistics workbook"),
+  Location = c(dir_figures, dir_processed, stats_file),
+  Files = c(length(list.files(dir_figures, pattern = "^Figure")),
+            length(list.files(dir_processed, pattern = "\\.csv$")), 1)
+)
+```
+
+```{r session-info}
+sessionInfo()
+```
