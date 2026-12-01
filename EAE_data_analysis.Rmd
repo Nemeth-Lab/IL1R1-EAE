@@ -482,7 +482,7 @@ onset_summary <- onsetday %>%
   )
 
 # Peak score (all animals) and peak day (animals with onset only) by genotype
-peak_summary <- peakday %>%
+peak_summary <-  onsetday %>%
   group_by(Genotype) %>%
   summarize(
     Total_n       = n(),
@@ -974,7 +974,7 @@ write.xlsx(fig1$stats, file.path(main_dir, "Figure1_stats.xlsx"), overwrite = TR
 ```
 # Figure 2
 ```{r}
-fig2_genotypes <- c("WT", "GR", "rr", "Lysm", "CXC", "CamK", "CD")
+fig2_genotypes <- c("WT", "GR", "rr", "VGlut", "Lysm", "CXC", "CamK", "CD")
 
 fig2 <- build_panels(fig2_genotypes)
 
