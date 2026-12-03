@@ -55,6 +55,7 @@ excluded_genotypes <- c("GFAP", "CXCflox", "Vglutflox", "Slcoflox")
 score_file <- file.path(raw_dir, "Score_data_and_AUC_estimations.xlsx")
 
 df <- read_excel(score_file, sheet = "Transformed") %>%
+  mutate(Genotype = recode(Genotype, "GRr" = "G_r", "SlcoCD" = "Slco-CD")) %>%
   filter(!Genotype %in% excluded_genotypes)
 
 
@@ -83,7 +84,7 @@ genotypes <- tribble(
   "Tie",      "goldenrod",  "Tie2Cre-Il1r1",              "r/r",
   "Tie2flox", "grey",       "Tie2Cre-Il1r1",              "fl/fl",
   "GR",       "red",        "Il1r1",                      "GR/GR",
-  "GRr",      "darkgray",   "Il1r1",                      "GR/r",
+  "G_r",      "darkgray",   "Il1r1",                      "GR/r",
   "Vglut",    "green",      "Vglut2Cre-Il1r1",            "r/r",
   "Slco",     "lightblue",  "Slco1c1-iCre-Il1r1",         "r/r",
   "Lysm",     "magenta",    "LysmCre-Il1r1",              "r/r",
@@ -92,7 +93,7 @@ genotypes <- tribble(
   "CD",       "orange",     "CD4Cre-Il1r1",               "r/r",
   "Slco-CD",  "darkgreen",  "Slco1c1-iCre:CD4Cre-Il1r1",  "r/r",
   "SlcoCD",   "darkgreen",  "Slco1c1-iCre:CD4Cre-Il1r1",  "r/r", 
-  "G_r",      "darkgray",   "Il1r1",                      "GR/r",
+  
 )
 
 make_label <- function(gene, sup) {
@@ -122,10 +123,23 @@ theme_paper <- function(base_size = 12) {
     )
 }
 
+# Genotype order used for plots and as the reference order in models (WT first)
+genotype_order <- c(
+  "WT", "GR", "G_r", "rr", "Tie2flox", "Tie", "Slco",
+  "Lysm", "CXC", "Vglut", "CamK", "CD", "Slco-CD"
+)
+
 # Every genotype in genotype_order needs a color and a label
 missing_style <- setdiff(genotype_order, names(genotype_colors))
 if (length(missing_style) > 0) {
   stop("No color/label defined for: ", paste(missing_style, collapse = ", "))
+}
+
+# Stop if any genotype in the data isn't in genotype_order;
+# otherwise factor() would silently turn it into NA
+unmatched <- setdiff(na.omit(unique(df1$Genotype)), genotype_order)
+if (length(unmatched) > 0) {
+  stop("Genotypes missing from genotype_order: ", paste(unmatched, collapse = ", "))
 }
 ```
 ## Helper Functions
@@ -508,18 +522,6 @@ bar_dot_plot_pvalue <- function(data, y, cld = NULL, y_label, y_max, letter_y = 
 ## Data Wrangling 
 
 ```{r}
-# Genotype order used for plots and as the reference order in models (WT first)
-genotype_order <- c(
-  "WT", "GR", "GRr", "rr", "Tie2flox", "Tie", "Slco",
-  "Lysm", "CXC", "Vglut", "CamK", "CD", "Slco-CD"
-)
-
-# Stop if any genotype in the data isn't in genotype_order;
-# otherwise factor() would silently turn it into NA
-unmatched <- setdiff(na.omit(unique(df1$Genotype)), genotype_order)
-if (length(unmatched) > 0) {
-  stop("Genotypes missing from genotype_order: ", paste(unmatched, collapse = ", "))
-}
 
 df1 <- df1 %>%
   mutate(
@@ -557,532 +559,144 @@ long_df_single <- long_df %>%
 DC_df <- long_df %>%
   filter(Cohort == "17", Day_num != 56) %>%
   droplevels()
+
+# Onset, peak and AUC for every animal (one row per animal)
+animals <- animal_outcomes(long_df_single)
+onsetday <- peakday <- auc_individual <- animals
 ```
 
 # Figure S1
 
-## S1 summary stats
-```{r Clinical Score for plotting}
-# Mean and SEM of clinical score per genotype per day
-summary_df <- long_df_single %>%
-  group_by(Genotype, Day, Day_num) %>%
-  summarize(
-    N         = sum(!is.na(Score)),
-    MeanScore = mean(Score, na.rm = TRUE),
-    SEM       = sd(Score, na.rm = TRUE) / sqrt(N),
-    .groups   = "drop"
-  )
+
+# Figure S1
+
+## S1 data and summary stats
+```{r s1-summary}
+# Mean and SEM of clinical score per genotype per day (for S1a)
+summary_df <- score_summary(long_df_single)
+
+# One row per genotype: incidence, onset, peak, AUC (+ number of cohorts)
+s1_summary_stats <- genotype_summary(animals) %>%
+  left_join(count(distinct(animals, Genotype, Cohort), Genotype, name = "n_cohorts"),
+            by = "Genotype")
+s1_summary_stats
+
+# Subsets for outcomes that only exist in animals that developed EAE
+onset_animals <- animals %>% filter(ifOnset) %>% droplevels()
+peak_animals  <- animals %>% filter(!is.na(Peak_day)) %>% droplevels()
 ```
 
-
-```{r}
-last_day <- max(long_df_single$Day_num)  # last scored day; censoring time for animals without onset
-
-# Onset: first day with Score >= 1 (animals without onset get last_day, with ifOnset = FALSE)
-onsetday <- long_df_single %>%
-  group_by(AnimalID, Genotype, Cohort) %>%
-  summarize(
-    ifOnset      = any(Score >= 1, na.rm = TRUE),
-    # onset day, or the animal's last scored day if no onset (censoring time)
-    Day_of_Onset = if (ifOnset) min(Day_num[Score >= 1], na.rm = TRUE)
-                   else max(Day_num[!is.na(Score)]),
-    .groups = "drop"
-  )
-
-# Incidence (%) and day of onset (DOO) by genotype
-onset_summary <- onsetday %>%
-  group_by(Genotype) %>%
-  summarize(
-    Total_n   = n(),
-    n_cohorts = n_distinct(Cohort),
-    n_onset   = sum(ifOnset),
-    Incidence = mean(ifOnset) * 100,
-    SEM       = sd(ifOnset) / sqrt(Total_n) * 100,     # SEM of incidence
-    # DOO including animals without onset (counted as last_day)
-    meanDOO   = mean(Day_of_Onset),
-    SD_DOO    = sd(Day_of_Onset),
-    SEM_DOO   = sd(Day_of_Onset) / sqrt(Total_n),
-    # DOO among animals that developed EAE only
-    meanDOO_onset = mean(Day_of_Onset[ifOnset]),
-    SEM_DOO_onset = sd(Day_of_Onset[ifOnset]) / sqrt(n_onset),
-    .groups   = "drop"
-  )
-
-# Peak score (all animals) and peak day (animals with onset only) by genotype
-peak_summary <-  onsetday %>%
-  group_by(Genotype) %>%
-  summarize(
-    Total_n       = n(),
-    n_onset       = sum(ifOnset),
-    meanPeakScore = mean(Peak_score),
-    SD_PeakScore  = sd(Peak_score),
-    SEM_PeakScore = sd(Peak_score) / sqrt(Total_n),
-    meanPD        = mean(Peak_day, na.rm = TRUE),
-    SD_PD         = sd(Peak_day, na.rm = TRUE),
-    SEM_PD        = sd(Peak_day, na.rm = TRUE) / sqrt(n_onset),
-    .groups = "drop"
-  )
-
-peak_summary
-
-# Area under the clinical score curve for each animal
-auc_individual <- long_df_single %>%
-  group_by(AnimalID, Genotype, Cohort) %>%
-  arrange(Day_num, .by_group = TRUE) %>%
-  summarize(
-    AUC = MESS::auc(x = Day_num, y = Score, type = "linear"),
-    .groups = "drop"
-  )
-
-# Mean, SD and SEM of AUC by genotype
-auc_summary <- auc_individual %>%
-  group_by(Genotype) %>%
-  summarize(
-    Total_n = n(),
-    meanAUC = mean(AUC),
-    SD_AUC  = sd(AUC),
-    SEM_AUC = sd(AUC) / sqrt(Total_n),
-    .groups = "drop"
-  )
-```
-
-### Figure S1a - Clinical Scores ALL GENOTYPES
-```{r}
-supp_dir <- file.path(fig_dir, "Supplemental")
-dir.create(supp_dir, recursive = TRUE, showWarnings = FALSE)  # create the folder if it doesn't exist
-
-dodge <- position_dodge(width = 0.3)
-
-s1a <- ggplot(summary_df, aes(x = Day_num, y = MeanScore,
-                              color = Genotype, group = Genotype)) +
-  geom_line(position = dodge) +
-  geom_errorbar(aes(ymin = MeanScore - SEM, ymax = MeanScore + SEM),
-                width = 0.5, linewidth = 0.5, position = dodge) +
-  geom_point(position = dodge) +
-  scale_x_continuous(breaks = seq(0, 56, by = 5)) +
-  scale_color_manual(values = genotype_colors, labels = genotype_labels) +
-  coord_cartesian(xlim = c(0, 56), ylim = c(0, 4), expand = FALSE) +
-  labs(x = "Day", y = "Clinical Score") +
-  theme_paper()
-
+### S1a - Clinical scores
+```{r s1a, fig.width=7.2, fig.height=4}
+s1a <- score_timecourse_plot(summary_df)
 s1a
-
-s1a <- s1a + theme_paper(base_size = 9)
-
-ggsave(file.path(supp_dir, "S1a.png"), plot = s1a,
-       width = 7.2, height = 4, dpi = 300)
+ggsave(file.path(supp_dir, "S1a.png"), plot = s1a, width = 7.2, height = 4, dpi = 300)
 ```
 
-### Figure S1b
+### S1b - AUC
+```{r s1b, fig.width=7.2, fig.height=4}
+check_residuals(lm(AUC ~ Genotype, data = animals))   # not normal -> nonparametric
 
-#### AUC Stats and CLDs
-```{r}
-fitAUC <- lm(AUC ~ Genotype, data = auc_individual)
-check_residuals(fitAUC)
-
-kruskal_result_AUC <- kruskal.test(AUC ~ Genotype, data = auc_individual)
+kruskal_result_AUC <- kruskal.test(AUC ~ Genotype, data = animals)
+auc_dunn <- dunn_cld(animals$AUC, animals$Genotype)
 kruskal_result_AUC
 
-auc_dunn <- dunn_cld(auc_individual$AUC, auc_individual$Genotype)
-dunn_AUC <- auc_dunn$table
-cld_df   <- auc_dunn$cld
-```
-
-```{r}
-# Model assumptions: one-way ANOVA residuals
-fitAUC <- lm(AUC ~ Genotype, data = auc_individual)
-
-resid_dfAUC <- tibble(
-  fitted    = fitted(fitAUC),
-  resid     = resid(fitAUC),
-  std_resid = rstandard(fitAUC)   # standardized; better for spotting outliers
-)
-
-ggplot(resid_dfAUC, aes(x = fitted, y = resid)) +
-  geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
-  geom_point(color = "steelblue", alpha = 0.7) +
-  labs(title = "Residuals vs Fitted", x = "Fitted (group mean)", y = "Residual") +
-  theme_bw()
-
-ggplot(resid_dfAUC, aes(sample = std_resid)) +
-  stat_qq_band(alpha = 0.3, fill = "steelblue") +
-  stat_qq_line(color = "red", linetype = "dashed") +
-  stat_qq_point(color = "steelblue") +
-  labs(title = "Q-Q Plot of Model Residuals",
-       x = "Theoretical Quantiles", y = "Standardized Residuals") +
-  theme_bw()
-
-# Residuals are not normal -> nonparametric tests
-
-kruskal_result_AUC <- kruskal.test(AUC ~ Genotype, data = auc_individual)
-kruskal_result_AUC
-
-# Dunn's post-hoc test, Bonferroni-adjusted, two-sided p-values (altp = TRUE)
-AUCdunn_result <- dunn.test(
-  x      = auc_individual$AUC,
-  g      = auc_individual$Genotype,
-  method = "bonferroni",
-  altp   = TRUE,
-  list   = TRUE
-)
-
-dunn_AUC <- tibble(
-  Comparison   = AUCdunn_result$comparisons,
-  Z            = AUCdunn_result$Z,
-  P_unadjusted = AUCdunn_result$altP,
-  P_adjusted   = AUCdunn_result$altP.adjusted
-)
-
-# Compact letter display from a p-value matrix
-# (safer than "A-B" names, which break for genotypes with hyphens like "Slco-CD")
-geno_levels <- levels(droplevels(auc_individual$Genotype))
-pairs <- str_split_fixed(AUCdunn_result$comparisons, " - ", 2)
-
-p_mat <- matrix(1, length(geno_levels), length(geno_levels),
-                dimnames = list(geno_levels, geno_levels))
-p_mat[pairs]        <- AUCdunn_result$altP.adjusted
-p_mat[pairs[, 2:1]] <- AUCdunn_result$altP.adjusted
-
-letters_cld <- multcompLetters(p_mat, threshold = 0.05)
-letters_cld
-
-cld_df <- tibble(
-  Genotype = factor(names(letters_cld$Letters), levels = geno_levels),
-  Letter   = letters_cld$Letters
-)
-```
-
-#### Figure S1b - AUC 
-```{r}
-# Letter positions: just above the highest point in each genotype
-cld_plot_df <- auc_individual %>%
-  group_by(Genotype) %>%
-  summarize(max_AUC = max(AUC), .groups = "drop") %>%
-  left_join(cld_df, by = "Genotype")
-
-s1b <- ggplot(auc_individual, aes(x = Genotype, y = AUC, fill = Genotype)) +
-  stat_summary(fun = mean, geom = "bar",
-               color = "black", alpha = 0.75, linewidth = 0.85) +
-  stat_summary(fun.data = mean_se, geom = "errorbar",
-               width = 0.3, color = "black", linewidth = 1) +
-  geom_point(color = "black", size = 2,
-             position = position_jitter(width = 0.2, height = 0, seed = 1)) +
-  geom_text(data = cld_plot_df,
-            aes(x = Genotype, y = max_AUC + 10, label = Letter),
-            inherit.aes = FALSE, vjust = -0.5, size = 6) +
-  scale_fill_manual(values = genotype_colors, labels = genotype_labels) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
-  coord_cartesian(ylim = c(0, 200)) +
-  labs(x = "Genotype", y = "AUC") +
-  theme_paper() +
-  theme(axis.text.x = element_blank())
-
+s1b <- bar_dot_plot(animals, AUC, auc_dunn$cld, y_label = "AUC", y_max = 200)
 s1b
-
 ggsave(file.path(supp_dir, "S1b.png"), plot = s1b, width = 7.2, height = 4, dpi = 300)
 ```
 
-## Figure S1c
-
-#### KM Stats and CLDs
-```{r KM Incidence Curve}
-# Survival data: one row per animal, time to onset (or censoring) and event flag
-surv_df <- onsetday %>%
+### S1c - KM incidence
+```{r s1c, fig.width=11, fig.height=5}
+km_df <- animals %>%
   transmute(AnimalID, Genotype, Cohort,
-            time  = Day_of_Onset,
-            event = as.integer(ifOnset))
+            time = Day_of_Onset, event = as.integer(ifOnset)) %>%
+  mutate(Genotype = droplevels(Genotype))
 
-# Checks: no missing genotypes, and AnimalIDs aren't reused across cohorts
-stopifnot(!anyNA(surv_df$Genotype))
-count(surv_df, AnimalID) %>% filter(n > 1)   # 0 rows = each AnimalID is unique
+stopifnot(!anyNA(km_df$Genotype))
+count(km_df, AnimalID) %>% filter(n > 1)   # 0 rows = each AnimalID is unique
 
-survall <- survfit2(Surv(time, event) ~ 1, data = surv_df) %>%
-  ggsurvfit(type = "risk") +   # "risk" plots cumulative incidence (1 - survival)
-  add_confidence_interval() +
-  add_risktable() +
-  labs(x = "Days", y = "Overall disease incidence probability")
+km_results <- km_pairwise(km_df, p_adjust = "holm")
+km_results
 
-survall
+s1c <- km_labeled_plot(km_df, km_results)$plot
+s1c
+ggsave(file.path(supp_dir, "S1c.png"), plot = s1c, width = 11, height = 5, dpi = 300)
 ```
 
-
-```{r}
-set.seed(123)  # only affects the Monte Carlo fallback
-
-km_df  <- surv_df %>% mutate(Genotype = droplevels(Genotype))
-groups <- levels(km_df$Genotype)
-
-# Log-rank test for one pair of genotypes: exact if possible, Monte Carlo if exact fails
-pairwise_logrank <- function(pair) {
-  sub    <- km_df %>% filter(Genotype %in% pair) %>% droplevels()
-  events <- tapply(sub$event, sub$Genotype, sum)
-  if (sum(events) == 0) return(NULL)   # neither group had onset: nothing to test
-
-  method <- "exact"
-  fit <- tryCatch(
-    logrank_test(Surv(time, event) ~ Genotype, data = sub, distribution = "exact"),
-    error = function(e) NULL
-  )
-  if (is.null(fit)) {
-    method <- "monte carlo"
-    fit <- logrank_test(Surv(time, event) ~ Genotype, data = sub,
-                        distribution = approximate(nresample = 100000))
-  }
-
-  tibble(
-    Group_1  = pair[1],                 Group_2  = pair[2],
-    N_1      = sum(sub$Genotype == pair[1]),
-    N_2      = sum(sub$Genotype == pair[2]),
-    Events_1 = events[[pair[1]]],       Events_2 = events[[pair[2]]],
-    Z        = as.numeric(statistic(fit)),
-    Raw_P    = as.numeric(pvalue(fit)),
-    Method   = method
-  )
-}
-
-valid_results <- combn(groups, 2, simplify = FALSE) %>%
-  map(pairwise_logrank) %>%
-  bind_rows()
-
-if (nrow(valid_results) == 0) stop("No pairs had any events; nothing to test.")
-
-valid_results <- valid_results %>%
-  mutate(Adj_P = p.adjust(Raw_P, method = "holm")) %>%   # Benjamini-Hochberg (FDR)
-  arrange(Adj_P)
-
-valid_results
-
-# Compact letter display from pairwise adjusted p-values
-# (pairs that weren't tested stay at p = 1, i.e. "not different")
-cld_from_pairs <- function(group1, group2, p, groups, threshold = 0.05) {
-  p_mat <- matrix(1, length(groups), length(groups), dimnames = list(groups, groups))
-  p_mat[cbind(group1, group2)] <- p
-  p_mat[cbind(group2, group1)] <- p
-  multcompLetters(p_mat, threshold = threshold)$Letters[groups]
-}
-
-# Incidence per genotype (in genotype_order) with letters, for the legend
-inc <- km_df %>%
-  group_by(Genotype) %>%
-  summarize(n = n(), d = sum(event), .groups = "drop") %>%
-  mutate(
-    cld = cld_from_pairs(valid_results$Group_1, valid_results$Group_2,
-                         valid_results$Adj_P, groups),
-    txt = sprintf("  %.0f%% (%d/%d)  %s", 100 * d / n, d, n, cld)
-  )
-
-legend_breaks <- as.character(inc$Genotype)
-legend_labels <- as.expression(map2(legend_breaks, inc$txt, \(g, txt)
-  bquote(.(genotype_labels[[g]][[1]]) * bold(.(txt)))
-))
-```
-
-
-#### S1c - KM Figure 
-```{r}
-fit      <- survfit2(Surv(time, event) ~ Genotype, data = km_df)
-txt_size <- 12 / .pt   # 12 pt text, in ggplot's text-size units
-
-# End point of each curve, labeled with incidence (%), n/N and letters
-ends <- tidy_survfit(fit, type = "risk") %>%
-  group_by(strata) %>%
-  slice_max(time, n = 1, with_ties = FALSE) %>%
-  ungroup() %>%
-  transmute(Genotype = as.character(strata), x = time, y = estimate) %>%
-  left_join(mutate(inc, Genotype = as.character(Genotype)), by = "Genotype") %>%
-  mutate(lab = str_trim(txt))
-
-x_max    <- max(km_df$time, na.rm = TRUE)
-x_breaks <- pretty(c(0, x_max))
-x_breaks <- x_breaks[x_breaks <= x_max]
-
-# Curves with labels in the right-hand margin
-main_labeled <- fit %>%
-  ggsurvfit(type = "risk", linewidth = 1) +
-  geom_text_repel(
-    data = ends,
-    aes(x = x, y = y, label = lab, color = Genotype),
-    inherit.aes = FALSE,
-    direction = "y",               # only move labels up/down
-    hjust = 0,
-    xlim = c(x_max * 1.04, NA),    # keep labels to the right of the curves
-    size = txt_size,
-    fontface = "bold",
-    segment.size = 0.3,
-    min.segment.length = 0,
-    box.padding = 0.15,
-    seed = 1,
-    show.legend = FALSE
-  ) +
-  scale_color_manual(values = genotype_colors, guide = "none") +
-  scale_x_continuous(limits = c(0, x_max * 1.35), breaks = x_breaks) +
-  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
-  labs(x = "Days", y = "Cumulative disease incidence") +
-  theme_paper()
-
-# Legend panel: color key and formatted genotype name
-legend_df <- tibble(
-  Genotype  = as.character(inc$Genotype),
-  ypos      = rev(seq_len(nrow(inc))),
-  name_expr = map_chr(Genotype, \(g) paste(deparse(genotype_labels[[g]][[1]]), collapse = ""))
-)
-
-legend_plot <- ggplot(legend_df, aes(y = ypos)) +
-  geom_segment(aes(x = 0, xend = 0.4, yend = ypos, color = Genotype), linewidth = 1.5) +
-  geom_text(aes(x = 0.6, label = name_expr), parse = TRUE, hjust = 0, size = txt_size) +
-  scale_color_manual(values = genotype_colors, guide = "none") +
-  scale_x_continuous(limits = c(0, 4.8), expand = c(0, 0)) +
-  scale_y_continuous(limits = c(0.5, nrow(legend_df) + 0.5), expand = c(0, 0)) +
-  theme_void()
-
-# Combine and save
-s1c_legend <- main_labeled + legend_plot + plot_layout(widths = c(1.7, 0.75))
-
-main_labeled
-
-s1c_legend
-
-ggsave(file.path(supp_dir, "S1c.png"), plot = main_labeled, width = 11, height = 5, dpi = 300)
-```
-
-## Figure S1d - Onset Day
-
-```{r}
-# Day of onset among animals that developed EAE
-# (animals without onset are compared in the KM / log-rank analysis instead)
-onset_animals <- onsetday %>%
-  filter(ifOnset) %>%
-  droplevels()
-
-fitonset <- lm(Day_of_Onset ~ Genotype, data = onset_animals)
-check_residuals(fitonset)
-# Residuals are not normal -> nonparametric tests
+### S1d - Day of onset (animals with onset)
+```{r s1d, fig.width=7.2, fig.height=4}
+check_residuals(lm(Day_of_Onset ~ Genotype, data = onset_animals))
 
 kruskal_result_onset <- kruskal.test(Day_of_Onset ~ Genotype, data = onset_animals)
+onset_dunn <- dunn_cld(onset_animals$Day_of_Onset, onset_animals$Genotype)
 kruskal_result_onset
 
-onset_dunn   <- dunn_cld(onset_animals$Day_of_Onset, onset_animals$Genotype)
-dunn_onset   <- onset_dunn$table
-cld_df_onset <- onset_dunn$cld
-cld_df_onset
-```
-## Figure s1d
-
-```{r}
-
-onset_summary
-
-s1d <- bar_dot_plot(onset_animals, Day_of_Onset, cld_df_onset,
-                    y_label  = "Day of disease onset (score \u2265 1)",
-                    y_max    = 60,
-                    letter_y = 56)
+s1d <- bar_dot_plot(onset_animals, Day_of_Onset, onset_dunn$cld,
+                    y_label = "Day of disease onset (score \u2265 1)",
+                    y_max = 60, letter_y = 56)
 s1d
-
 ggsave(file.path(supp_dir, "S1d.png"), plot = s1d, width = 7.2, height = 4, dpi = 300)
 ```
 
-```{r}
-fitpeakscore <- lm(Peak_score ~ Genotype, data = peakday)
-check_residuals(fitpeakscore)
-# Peak score is ordinal (0-4 in 0.5 steps) and not normal -> nonparametric tests
+### S1e - Peak score
+```{r s1e, fig.width=7.2, fig.height=4}
+check_residuals(lm(Peak_score ~ Genotype, data = animals))
 
-kruskal_result_peakscore <- kruskal.test(Peak_score ~ Genotype, data = peakday)
+kruskal_result_peakscore <- kruskal.test(Peak_score ~ Genotype, data = animals)
+peakscore_dunn <- dunn_cld(animals$Peak_score, animals$Genotype)
 kruskal_result_peakscore
 
-peakscore_dunn <- dunn_cld(peakday$Peak_score, peakday$Genotype)
-dunn_peakscore <- peakscore_dunn$table
-cld_df_ps      <- peakscore_dunn$cld
-cld_df_ps
-```
-```{r}
-s1e <- bar_dot_plot(peakday, Peak_score, cld_df_ps,
-                    y_label = "Peak disease score",
-                    y_max   = 5)
+s1e <- bar_dot_plot(animals, Peak_score, peakscore_dunn$cld,
+                    y_label = "Peak disease score", y_max = 5)
 s1e
-
 ggsave(file.path(supp_dir, "S1e.png"), plot = s1e, width = 7.2, height = 4, dpi = 300)
 ```
 
-```{r}
-# Peak day among animals that developed EAE (non-developers have no peak day)
-peak_animals <- peakday %>%
-  filter(!is.na(Peak_day)) %>%
-  droplevels()
-
-fitpeakday <- lm(Peak_day ~ Genotype, data = peak_animals)
-check_residuals(fitpeakday)
-# Residuals are not normal -> nonparametric tests
+### S1f - Day of peak score (animals with onset)
+```{r s1f, fig.width=7.2, fig.height=4}
+check_residuals(lm(Peak_day ~ Genotype, data = peak_animals))
 
 kruskal_result_peakday <- kruskal.test(Peak_day ~ Genotype, data = peak_animals)
+peakday_dunn <- dunn_cld(peak_animals$Peak_day, peak_animals$Genotype)
 kruskal_result_peakday
 
-peakday_dunn <- dunn_cld(peak_animals$Peak_day, peak_animals$Genotype)
-dunn_peakday <- peakday_dunn$table
-cld_df_pd    <- peakday_dunn$cld
-cld_df_pd
-```
-```{r}
-s1f <- bar_dot_plot(peak_animals, Peak_day, cld_df_pd,
-                    y_label = "Day of peak score",
-                    y_max   = 60,
+s1f <- bar_dot_plot(peak_animals, Peak_day, peakday_dunn$cld,
+                    y_label = "Day of peak score", y_max = 60,
                     y_breaks = seq(0, 60, by = 5))
 s1f
-
 ggsave(file.path(supp_dir, "S1f.png"), plot = s1f, width = 7.2, height = 4, dpi = 300)
 ```
-```{r}
-# One row per genotype: incidence, day of onset, AUC, peak score, peak day
-s1_summary_stats <- onset_summary %>%
-  left_join(select(auc_summary,  -Total_n),           by = "Genotype") %>%
-  left_join(select(peak_summary, -Total_n, -n_onset), by = "Genotype")
 
-s1_summary_stats
-
-# Overall Kruskal-Wallis results, one row per outcome
-kruskal_table <- list(
-  AUC        = kruskal_result_AUC,
-  Onset_day  = kruskal_result_onset,
-  Peak_score = kruskal_result_peakscore,
-  Peak_day   = kruskal_result_peakday
-) %>%
-  map(\(k) tibble(Chi2 = unname(k$statistic), df = unname(k$parameter), P = k$p.value)) %>%
-  list_rbind(names_to = "Outcome")
-
-# Export everything for Supplemental Figure 1 to one Excel file, one sheet per table
+### S1 stats export
+```{r s1-export}
 write.xlsx(
   list(
     Summary        = s1_summary_stats,
-    Kruskal_Wallis = kruskal_table,
-    AUC_Dunn       = dunn_AUC,
-    Onset_Dunn     = dunn_onset,
-    PeakScore_Dunn = dunn_peakscore,
-    PeakDay_Dunn   = dunn_peakday,
-    KM_LogRank     = valid_results
+    Kruskal_Wallis = list_rbind(list(
+                       AUC        = kw_row(kruskal_result_AUC),
+                       Onset_day  = kw_row(kruskal_result_onset),
+                       Peak_score = kw_row(kruskal_result_peakscore),
+                       Peak_day   = kw_row(kruskal_result_peakday)),
+                     names_to = "Outcome"),
+    AUC_Dunn       = auc_dunn$table,
+    Onset_Dunn     = onset_dunn$table,
+    PeakScore_Dunn = peakscore_dunn$table,
+    PeakDay_Dunn   = peakday_dunn$table,
+    KM_LogRank     = km_results
   ),
   file.path(supp_dir, "S1_summary_stats.xlsx"),
   overwrite = TRUE
 )
 ```
-## S1 Cowplot 
-```{r}
-legend_inside <- theme(legend.position = "inside", legend.position.inside = c(0.50, 0.90))
-no_legend     <- theme(legend.position = "none")
 
-s1_grid <- (
-  (s1a + legend_inside + guides(color = guide_legend(ncol = 3))) |
-  (s1b + legend_inside + guides(fill  = guide_legend(ncol = 3)))
-) / (
-  wrap_elements(full = s1c) |        # KM curve + its legend panel as one panel
-  (s1e + no_legend)
-) +
-  plot_annotation(tag_levels = "A", tag_suffix = ".") &
-  theme(plot.tag = element_text(size = 20, face = "bold"))
-
+### S1 combined figure
+```{r s1-combined, fig.width=14, fig.height=10}
+s1_grid <- combine_panels(list(scores = s1a, auc = s1b, km = s1c, peak = s1e))
 s1_grid
-
-ggsave(file.path(supp_dir, "FigureS1.png"), plot = s1_grid,
-       width = 14, height = 10, dpi = 300)
+ggsave(file.path(supp_dir, "FigureS1.png"), plot = s1_grid, width = 14, height = 10, dpi = 300)
 ```
+
 # Figure 1 - Endothelial IL1r1 (Stats in Supp Fig 1)
 
 ## Figure 1a - Clinical Scores Endothelial Lines 
@@ -1099,9 +713,9 @@ ggsave(file.path(main_dir, "Figure1.png"), plot = fig1_grid,
 
 write.xlsx(fig1$stats, file.path(main_dir, "Figure1_stats.xlsx"), overwrite = TRUE)
 ```
-# Figure 2 - Gene dosage effect
+# Figure S2 - Gene dosage effect
 ```{r}
-fig2_genotypes <- c("WT", "GR", "rr", "VGlut", "Lysm", "CXC", "CamK", "CD")
+fig2_genotypes <- c("WT", "GR", "rr", "Vglut", "Lysm", "CXC", "CamK", "CD")
 
 fig2 <- build_panels(fig2_genotypes)
 
@@ -1113,7 +727,7 @@ ggsave(file.path(main_dir, "Figure2.png"), plot = fig2_grid,
 
 write.xlsx(fig2$stats, file.path(main_dir, "Figure2_stats.xlsx"), overwrite = TRUE)
 ```
-# Figure S2 - Data Wrnagling Gene Dosage
+# Figure S2 - Data Wrangling Gene Dosage
 
 ```{r}
 genedosage <- read.csv(file.path(raw_dir, "GRhets.csv")) %>%
@@ -1176,8 +790,9 @@ auc_geno$table
 
 ```{r}
 s2b <- bar_dot_plot_pvalue(animals_geno, AUC,
-                    y_label = "AUC", y_max = 200,
-                    p_value = auc_geno$table$P, p_y = 70)
+                           y_label = "AUC", y_max = 100,
+                           p_value = auc_geno$table$P,
+                           p_y     = max(animals_geno$AUC) + 5)
 s2b
 
 ggsave(file.path(supp_dir, "S2b.png"), plot = s2b, width = 4, height = 4, dpi = 300)
@@ -1210,20 +825,37 @@ survall_geno
 km_geno_results <- km_pairwise(surv_geno)
 km_geno_results
 
-km_geno <- km_labeled_plot(surv_geno, km_geno_results)
+# Legend labels: genotype name plus incidence, e.g. "Il1r1 GR/GR  100% (5/5)"
+inc_geno <- surv_geno %>%
+  group_by(Genotype) %>%
+  summarize(n = n(), d = sum(event), .groups = "drop")
 
-# Add the log-rank p-value to the curve panel (panel 1 of the curves + legend layout)
+km_labels <- setNames(
+  map(seq_len(nrow(inc_geno)), \(i) {
+    g <- as.character(inc_geno$Genotype[i])
+    bquote(.(genotype_labels[[g]][[1]]) ~ bold(.(sprintf("%.0f%% (%d/%d)",
+           100 * inc_geno$d[i] / inc_geno$n[i], inc_geno$d[i], inc_geno$n[i]))))
+  }),
+  inc_geno$Genotype
+)
+
 p_km  <- km_geno_results$Raw_P
 p_lab <- if (p_km < 0.001) "Log-rank, p < 0.001" else sprintf("Log-rank, p = %.3f", p_km)
 
-s2c <- km_geno$plot
-s2c[[1]] <- s2c[[1]] +
-  annotate("text", x = 1, y = 0.95, label = p_lab, hjust = 0, size = 12 / .pt)
+s2c <- survfit2(Surv(time, event) ~ Genotype, data = surv_geno) %>%
+  ggsurvfit(type = "risk", linewidth = 1) +
+  scale_color_manual(values = genotype_colors, labels = km_labels, name = NULL) +
+  scale_x_continuous(limits = c(0, 30), breaks = seq(0, 30, by = 5)) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  annotate("text", x = 2, y = 0.97, label = p_lab, hjust = 0, size = 10 / .pt) +
+  labs(x = "Days", y = "Cumulative incidence") +
+  theme_paper() +
+    theme(legend.position = "inside", legend.position.inside = c(0.20, 0.8),
+        legend.text = element_text(hjust = 0))
+
 
 s2c
-
-ggsave(file.path(supp_dir, "S2c.png"), plot = s2c, width = 7.2, height = 4, dpi = 300)
-
+ggsave(file.path(supp_dir, "S2c.png"), plot = s2c, width = 4, height = 4, dpi = 300)
 ```
 
 #### Stats
@@ -1242,7 +874,7 @@ onset_geno_test <- wilcox_cld(onset_geno$Day_of_Onset, onset_geno$Genotype)
 onset_geno_test$test
 onset_geno_test$table
 ```
-#### Figure
+### S2d - Onset Day
 
 ```{r}
 s2_summary_stats   # grouped values
@@ -1256,34 +888,49 @@ s2d
 
 ggsave(file.path(supp_dir, "S2d.png"), plot = s2d, width = 4, height = 4, dpi = 300)
 ```
-```{r}
-# Day of onset among animals that developed EAE
-# (here that's every animal: 5/5 GR and 4/4 G_r reached onset)
-onset_geno <- animals_geno %>%
-  filter(ifOnset) %>%
-  droplevels()
+### S2e - Peak score
+```{r s2e, fig.width=4, fig.height=4}
+peak_geno <- wilcox_cld(animals_geno$Peak_score, animals_geno$Genotype)
+peak_geno$table
 
-fit_onset_geno <- lm(Day_of_Onset ~ Genotype, data = onset_geno)
-check_residuals(fit_onset_geno)
-# n = 4-5 per group -> nonparametric test
-
-# Two genotypes: exact Mann-Whitney replaces Kruskal-Wallis + Dunn
-onset_geno_test <- wilcox_cld(onset_geno$Day_of_Onset, onset_geno$Genotype)
-onset_geno_test$test
-
-dunn_onset_geno   <- onset_geno_test$table   # same columns as the Dunn tables: Comparison, Z, P
-cld_df_onset_geno <- onset_geno_test$cld     # letters, if you want them instead of a p-value
-cld_df_onset_geno
+s2e <- bar_dot_plot_pvalue(animals_geno, Peak_score,
+                           y_label = "Peak disease score", y_max = 5,
+                           p_value = peak_geno$table$P,
+                           p_y     = max(animals_geno$Peak_score) + 0.3)
+s2e
+ggsave(file.path(supp_dir, "S2e.png"), plot = s2e, width = 4, height = 4, dpi = 300)
 ```
-```{r}
-s2_summary_stats   # grouped values
 
-s2d <- bar_dot_plot_pvalue(onset_geno, Day_of_Onset,
-                    y_label = "Day of disease onset (score \u2265 1)",
-                    y_max   = 60,
-                    p_value = onset_geno_test$table$P,
-                    p_y     = max(onset_geno$Day_of_Onset) + 5)
-s2d
-
-ggsave(file.path(supp_dir, "S2d.png"), plot = s2d, width = 4, height = 4, dpi = 300)
+## Fig S2 Stat export
+```{r }
+write.xlsx(
+  list(
+    Summary     = s2_summary_stats,
+    AUC_MW      = auc_geno$table,
+    Onset_MW    = onset_geno_test$table,
+    PeakScore_MW = peak_geno$table,      # if you added S2e
+    KM_LogRank  = km_geno_results
+  ),
+  file.path(supp_dir, "S2_summary_stats.xlsx"),
+  overwrite = TRUE
+)
 ```
+
+```{r}
+legend_top <- theme(legend.position = "top", legend.title = element_blank())
+label_bars <- list(scale_x_discrete(labels = genotype_labels),
+                   theme(axis.text.x = element_text(), legend.position = "none"))
+
+s2_grid <- (
+  (s2a + theme(legend.position = "inside", legend.position.inside = c(0.6, 0.9))) |
+  (s2b + legend_top)              # legend above panel B
+) / (
+  s2c | (s2e + label_bars)
+) +
+  plot_annotation(tag_levels = "A", tag_suffix = ".") &
+  theme(plot.tag = element_text(size = 16, face = "bold"))
+
+s2_grid
+ggsave(file.path(supp_dir, "FigureS2.png"), plot = s2_grid, width = 10, height = 8, dpi = 300)
+```
+
