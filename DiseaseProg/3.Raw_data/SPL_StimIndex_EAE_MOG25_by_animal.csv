@@ -1,0 +1,151 @@
+MouseID,Cohort,Mouse,Genotype,Genotype_raw,Treatment,Well,SI,Match_status
+Cohort2_2-1,Cohort2,1-Feb,GR,IL-1R1GR/GR,media,1,0.843386829,matched
+Cohort2_2-1,Cohort2,1-Feb,GR,IL-1R1GR/GR,media,2,1.228555617,matched
+Cohort2_2-1,Cohort2,1-Feb,GR,IL-1R1GR/GR,media,3,0.928057554,matched
+Cohort2_2-1,Cohort2,1-Feb,GR,IL-1R1GR/GR,25ug/ml MOG,1,6.843386829,matched
+Cohort2_2-1,Cohort2,1-Feb,GR,IL-1R1GR/GR,25ug/ml MOG,2,4.308245711,matched
+Cohort2_2-1,Cohort2,1-Feb,GR,IL-1R1GR/GR,25ug/ml MOG,3,3.828444936,matched
+Cohort2_3-1,Cohort2,1-Mar,GR,IL-1R1GR/GR,media,1,1.290341932,matched
+Cohort2_3-1,Cohort2,1-Mar,GR,IL-1R1GR/GR,media,2,0.845830834,matched
+Cohort2_3-1,Cohort2,1-Mar,GR,IL-1R1GR/GR,media,3,0.863827235,matched
+Cohort2_3-1,Cohort2,1-Mar,GR,IL-1R1GR/GR,25ug/ml MOG,1,3.75404919,matched
+Cohort2_3-1,Cohort2,1-Mar,GR,IL-1R1GR/GR,25ug/ml MOG,2,6.417516497,matched
+Cohort2_3-1,Cohort2,1-Mar,GR,IL-1R1GR/GR,25ug/ml MOG,3,5.24415117,matched
+unmatched_GR_1,unknown,,GR,GR/GR,media,1,0.876233,not in workbook
+unmatched_GR_1,unknown,,GR,GR/GR,media,2,1.039142,not in workbook
+unmatched_GR_1,unknown,,GR,GR/GR,media,3,1.084625,not in workbook
+unmatched_GR_1,unknown,,GR,GR/GR,25ug/ml MOG,1,8.438234,not in workbook
+unmatched_GR_1,unknown,,GR,GR/GR,25ug/ml MOG,2,8.4845,not in workbook
+unmatched_GR_1,unknown,,GR,GR/GR,25ug/ml MOG,3,9.325427,not in workbook
+unmatched_GR_2,unknown,,GR,GR/GR,media,1,0.9861348,not in workbook
+unmatched_GR_2,unknown,,GR,GR/GR,media,2,0.9536823,not in workbook
+unmatched_GR_2,unknown,,GR,GR/GR,media,3,1.060183,not in workbook
+unmatched_GR_2,unknown,,GR,GR/GR,25ug/ml MOG,1,3.556717,not in workbook
+unmatched_GR_2,unknown,,GR,GR/GR,25ug/ml MOG,2,3.683311,not in workbook
+unmatched_GR_2,unknown,,GR,GR/GR,25ug/ml MOG,3,5.094142,not in workbook
+Cohort1_2-1,Cohort1,1-Feb,GR,GR/GR,media,1,1.071363,matched
+Cohort1_2-1,Cohort1,1-Feb,GR,GR/GR,media,2,1.063481,matched
+Cohort1_2-1,Cohort1,1-Feb,GR,GR/GR,media,3,0.8651559,matched
+Cohort1_2-1,Cohort1,1-Feb,GR,GR/GR,25ug/ml MOG,1,3.593567,matched
+Cohort1_2-1,Cohort1,1-Feb,GR,GR/GR,25ug/ml MOG,2,2.847702,matched
+Cohort1_2-1,Cohort1,1-Feb,GR,GR/GR,25ug/ml MOG,3,3.37251,matched
+Cohort3_3-3,Cohort3,3-Mar,GR,GR/GR,media,1,1.220034247,matched
+Cohort3_3-3,Cohort3,3-Mar,GR,GR/GR,media,2,0.833476027,matched
+Cohort3_3-3,Cohort3,3-Mar,GR,GR/GR,media,3,0.946489726,matched
+Cohort3_3-3,Cohort3,3-Mar,GR,GR/GR,25ug/ml MOG,1,5.473458904,matched
+Cohort3_3-3,Cohort3,3-Mar,GR,GR/GR,25ug/ml MOG,2,3.872003425,matched
+Cohort3_3-3,Cohort3,3-Mar,GR,GR/GR,25ug/ml MOG,3,5.145976027,matched
+Cohort4_1-1,Cohort4,1-Jan,GR,GR/GR,media,1,1.178272981,matched
+Cohort4_1-1,Cohort4,1-Jan,GR,GR/GR,media,2,0.768802228,matched
+Cohort4_1-1,Cohort4,1-Jan,GR,GR/GR,media,3,1.052924791,matched
+Cohort4_1-1,Cohort4,1-Jan,GR,GR/GR,25ug/ml MOG,1,4.884401114,matched
+Cohort4_1-1,Cohort4,1-Jan,GR,GR/GR,25ug/ml MOG,2,5.040389972,matched
+Cohort4_1-1,Cohort4,1-Jan,GR,GR/GR,25ug/ml MOG,3,5.590529248,matched
+Cohort4_3-1,Cohort4,1-Mar,GR,GR/GR,media,1,0.64254062,matched
+Cohort4_3-1,Cohort4,1-Mar,GR,GR/GR,media,2,0.639586411,matched
+Cohort4_3-1,Cohort4,1-Mar,GR,GR/GR,media,3,1.717872969,matched
+Cohort4_3-1,Cohort4,1-Mar,GR,GR/GR,25ug/ml MOG,1,3.016248154,matched
+Cohort4_3-1,Cohort4,1-Mar,GR,GR/GR,25ug/ml MOG,2,4.465288035,matched
+Cohort4_3-1,Cohort4,1-Mar,GR,GR/GR,25ug/ml MOG,3,3.998522895,matched
+Cohort2_1-3,Cohort2,3-Jan,rr,IL-1R1r/r,media,1,1.089198606,matched
+Cohort2_1-3,Cohort2,3-Jan,rr,IL-1R1r/r,media,2,0.78815331,matched
+Cohort2_1-3,Cohort2,3-Jan,rr,IL-1R1r/r,media,3,1.122648084,matched
+Cohort2_1-3,Cohort2,3-Jan,rr,IL-1R1r/r,25ug/ml MOG,1,4.720557491,matched
+Cohort2_1-3,Cohort2,3-Jan,rr,IL-1R1r/r,25ug/ml MOG,2,5.209756098,matched
+Cohort2_1-3,Cohort2,3-Jan,rr,IL-1R1r/r,25ug/ml MOG,3,3.317770035,matched
+Cohort2_1-5,Cohort2,5-Jan,rr,IL-1R1r/r,media,1,1.207639569,matched
+Cohort2_1-5,Cohort2,5-Jan,rr,IL-1R1r/r,media,2,0.708129285,matched
+Cohort2_1-5,Cohort2,5-Jan,rr,IL-1R1r/r,media,3,1.084231146,matched
+Cohort2_1-5,Cohort2,5-Jan,rr,IL-1R1r/r,25ug/ml MOG,1,1.602350637,matched
+Cohort2_1-5,Cohort2,5-Jan,rr,IL-1R1r/r,25ug/ml MOG,2,1.582761998,matched
+Cohort2_1-5,Cohort2,5-Jan,rr,IL-1R1r/r,25ug/ml MOG,3,2.195886386,matched
+Cohort2_2-2,Cohort2,2-Feb,rr,IL-1R1r/r,media,1,1.086173001,matched
+Cohort2_2-2,Cohort2,2-Feb,rr,IL-1R1r/r,media,2,0.934796855,matched
+Cohort2_2-2,Cohort2,2-Feb,rr,IL-1R1r/r,media,3,0.979030144,matched
+Cohort2_2-2,Cohort2,2-Feb,rr,IL-1R1r/r,25ug/ml MOG,1,1.690694626,matched
+Cohort2_2-2,Cohort2,2-Feb,rr,IL-1R1r/r,25ug/ml MOG,2,1.668086501,matched
+Cohort2_2-2,Cohort2,2-Feb,rr,IL-1R1r/r,25ug/ml MOG,3,1.73197903,matched
+unmatched_rr_1,unknown,,rr,IL1R1r/r,media,1,1.235211,not in workbook
+unmatched_rr_1,unknown,,rr,IL1R1r/r,media,2,0.9655754,not in workbook
+unmatched_rr_1,unknown,,rr,IL1R1r/r,media,3,0.7992132,not in workbook
+unmatched_rr_1,unknown,,rr,IL1R1r/r,25ug/ml MOG,1,1.174793,not in workbook
+unmatched_rr_1,unknown,,rr,IL1R1r/r,25ug/ml MOG,2,1.094562,not in workbook
+unmatched_rr_1,unknown,,rr,IL1R1r/r,25ug/ml MOG,3,0.8823943,not in workbook
+Cohort1_2-3,Cohort1,3-Feb,rr,r/r,media,1,1.009095,matched
+Cohort1_2-3,Cohort1,3-Feb,rr,r/r,media,2,0.9271857,matched
+Cohort1_2-3,Cohort1,3-Feb,rr,r/r,media,3,1.06372,matched
+Cohort1_2-3,Cohort1,3-Feb,rr,r/r,25ug/ml MOG,1,3.80761,matched
+Cohort1_2-3,Cohort1,3-Feb,rr,r/r,25ug/ml MOG,2,2.97935,matched
+Cohort1_2-3,Cohort1,3-Feb,rr,r/r,25ug/ml MOG,3,4.209771,matched
+Cohort4_1-3,Cohort4,3-Jan,rr,r/r,media,1,1.161781285,matched
+Cohort4_1-3,Cohort4,3-Jan,rr,r/r,media,2,0.75253664,matched
+Cohort4_1-3,Cohort4,3-Jan,rr,r/r,media,3,1.085682074,matched
+Cohort4_1-3,Cohort4,3-Jan,rr,r/r,25ug/ml MOG,1,2.575535513,matched
+Cohort4_1-3,Cohort4,3-Jan,rr,r/r,25ug/ml MOG,2,2.746335964,matched
+Cohort4_1-3,Cohort4,3-Jan,rr,r/r,25ug/ml MOG,3,2.595828636,matched
+Cohort4_2-2,Cohort4,2-Feb,rr,r/r,media,1,1.021766965,matched
+Cohort4_2-2,Cohort4,2-Feb,rr,r/r,media,2,0.783610755,matched
+Cohort4_2-2,Cohort4,2-Feb,rr,r/r,media,3,1.194622279,matched
+Cohort4_2-2,Cohort4,2-Feb,rr,r/r,25ug/ml MOG,1,5.208706786,matched
+Cohort4_2-2,Cohort4,2-Feb,rr,r/r,25ug/ml MOG,2,3.218950064,matched
+Cohort4_2-2,Cohort4,2-Feb,rr,r/r,25ug/ml MOG,3,3.368758003,matched
+Cohort2_1-4,Cohort2,4-Jan,Tie,Tie2CreR1r/r,media,1,1.52321297,matched
+Cohort2_1-4,Cohort2,4-Jan,Tie,Tie2CreR1r/r,media,2,0.652173913,matched
+Cohort2_1-4,Cohort2,4-Jan,Tie,Tie2CreR1r/r,media,3,0.824613117,matched
+Cohort2_1-4,Cohort2,4-Jan,Tie,Tie2CreR1r/r,25ug/ml MOG,1,3.638909359,matched
+Cohort2_1-4,Cohort2,4-Jan,Tie,Tie2CreR1r/r,25ug/ml MOG,2,3.946204864,matched
+Cohort2_1-4,Cohort2,4-Jan,Tie,Tie2CreR1r/r,25ug/ml MOG,3,2.243920413,matched
+Cohort2_2-4,Cohort2,4-Feb,Tie,Tie2CreR1r/r,media,1,0.813870474,matched
+Cohort2_2-4,Cohort2,4-Feb,Tie,Tie2CreR1r/r,media,2,0.959204488,matched
+Cohort2_2-4,Cohort2,4-Feb,Tie,Tie2CreR1r/r,media,3,1.226925038,matched
+Cohort2_2-4,Cohort2,4-Feb,Tie,Tie2CreR1r/r,25ug/ml MOG,1,8.95563488,matched
+Cohort2_2-4,Cohort2,4-Feb,Tie,Tie2CreR1r/r,25ug/ml MOG,2,7.199388067,matched
+Cohort2_2-4,Cohort2,4-Feb,Tie,Tie2CreR1r/r,25ug/ml MOG,3,7.606323304,matched
+Cohort2_3-2,Cohort2,2-Mar,Tie,Tie2CreR1r/r,media,1,1.611979167,matched
+Cohort2_3-2,Cohort2,2-Mar,Tie,Tie2CreR1r/r,media,2,0.727864583,matched
+Cohort2_3-2,Cohort2,2-Mar,Tie,Tie2CreR1r/r,media,3,0.66015625,matched
+Cohort2_3-2,Cohort2,2-Mar,Tie,Tie2CreR1r/r,25ug/ml MOG,1,3.6953125,matched
+Cohort2_3-2,Cohort2,2-Mar,Tie,Tie2CreR1r/r,25ug/ml MOG,2,5.63671875,matched
+Cohort2_3-2,Cohort2,2-Mar,Tie,Tie2CreR1r/r,25ug/ml MOG,3,5.502604167,matched
+unmatched_Tie_1,unknown,,Tie,Tie2Cre R1r/r,media,1,0.8650375,not in workbook
+unmatched_Tie_1,unknown,,Tie,Tie2Cre R1r/r,media,2,1.128033,not in workbook
+unmatched_Tie_1,unknown,,Tie,Tie2Cre R1r/r,media,3,1.006929,not in workbook
+unmatched_Tie_1,unknown,,Tie,Tie2Cre R1r/r,25ug/ml MOG,1,6.040615,not in workbook
+unmatched_Tie_1,unknown,,Tie,Tie2Cre R1r/r,25ug/ml MOG,2,3.371967,not in workbook
+unmatched_Tie_1,unknown,,Tie,Tie2Cre R1r/r,25ug/ml MOG,3,5.254808,not in workbook
+Cohort1_2-2,Cohort1,2-Feb,Tie,Tie2Cre r/r,media,1,0.9602281,matched
+Cohort1_2-2,Cohort1,2-Feb,Tie,Tie2Cre r/r,media,2,0.9286172,matched
+Cohort1_2-2,Cohort1,2-Feb,Tie,Tie2Cre r/r,media,3,1.111155,matched
+Cohort1_2-2,Cohort1,2-Feb,Tie,Tie2Cre r/r,25ug/ml MOG,1,3.494556,matched
+Cohort1_2-2,Cohort1,2-Feb,Tie,Tie2Cre r/r,25ug/ml MOG,2,3.427119,matched
+Cohort1_2-2,Cohort1,2-Feb,Tie,Tie2Cre r/r,25ug/ml MOG,3,4.584823,matched
+Cohort4_3-4,Cohort4,4-Mar,Tie,Tie2r/r,media,1,1.067323481,matched
+Cohort4_3-4,Cohort4,4-Mar,Tie,Tie2r/r,media,2,1.133004926,matched
+Cohort4_3-4,Cohort4,4-Mar,Tie,Tie2r/r,media,3,0.799671593,matched
+Cohort4_3-4,Cohort4,4-Mar,Tie,Tie2r/r,25ug/ml MOG,1,5.502463054,matched
+Cohort4_3-4,Cohort4,4-Mar,Tie,Tie2r/r,25ug/ml MOG,2,5.512315271,matched
+Cohort4_3-4,Cohort4,4-Mar,Tie,Tie2r/r,25ug/ml MOG,3,4.26272578,matched
+Cohort2_2-5,Cohort2,5-Feb,CD,CD4CreR1r/r,media,1,1.337610265,matched
+Cohort2_2-5,Cohort2,5-Feb,CD,CD4CreR1r/r,media,2,0.931034483,matched
+Cohort2_2-5,Cohort2,5-Feb,CD,CD4CreR1r/r,media,3,0.731355253,matched
+Cohort2_2-5,Cohort2,5-Feb,CD,CD4CreR1r/r,25ug/ml MOG,1,4.089815557,matched
+Cohort2_2-5,Cohort2,5-Feb,CD,CD4CreR1r/r,25ug/ml MOG,2,6.281475541,matched
+Cohort2_2-5,Cohort2,5-Feb,CD,CD4CreR1r/r,25ug/ml MOG,3,5.593424218,matched
+Cohort2_3-5,Cohort2,5-Mar,CD,CD4CreR1r/r,media,1,1.014191586,matched
+Cohort2_3-5,Cohort2,5-Mar,CD,CD4CreR1r/r,media,2,1.07045109,matched
+Cohort2_3-5,Cohort2,5-Mar,CD,CD4CreR1r/r,media,3,0.915357324,matched
+Cohort2_3-5,Cohort2,5-Mar,CD,CD4CreR1r/r,25ug/ml MOG,1,4.856563609,matched
+Cohort2_3-5,Cohort2,5-Mar,CD,CD4CreR1r/r,25ug/ml MOG,2,4.035478966,matched
+Cohort2_3-5,Cohort2,5-Mar,CD,CD4CreR1r/r,25ug/ml MOG,3,6.050177395,matched
+Cohort3_2-1,Cohort3,1-Feb,CD,CD4 r/r,media,1,1.069573284,matched
+Cohort3_2-1,Cohort3,1-Feb,CD,CD4 r/r,media,2,1.154916512,matched
+Cohort3_2-1,Cohort3,1-Feb,CD,CD4 r/r,media,3,0.775510204,matched
+Cohort3_2-1,Cohort3,1-Feb,CD,CD4 r/r,25ug/ml MOG,1,5.080705009,matched
+Cohort3_2-1,Cohort3,1-Feb,CD,CD4 r/r,25ug/ml MOG,2,4.383116883,matched
+Cohort3_2-1,Cohort3,1-Feb,CD,CD4 r/r,25ug/ml MOG,3,4.663265306,matched
+Cohort3_6-1,Cohort3,1-Jun,CD,CD4 r/r,media,1,0.958017894,matched
+Cohort3_6-1,Cohort3,1-Jun,CD,CD4 r/r,media,2,1.147969718,matched
+Cohort3_6-1,Cohort3,1-Jun,CD,CD4 r/r,media,3,0.894012388,matched
+Cohort3_6-1,Cohort3,1-Jun,CD,CD4 r/r,25ug/ml MOG,1,4.695113558,matched
+Cohort3_6-1,Cohort3,1-Jun,CD,CD4 r/r,25ug/ml MOG,2,3.782518926,matched
+Cohort3_6-1,Cohort3,1-Jun,CD,CD4 r/r,25ug/ml MOG,3,3.225051617,matched

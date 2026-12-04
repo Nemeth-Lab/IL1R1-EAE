@@ -1,0 +1,74 @@
+SampleID,Cohort,Mouse,Pooled,Genotype,Genotype_raw,Treatment,Well,SI,Match_status
+Cohort2_CNS_GR_1,Cohort2,,no,GR,GR/GR,media,1,1.2,no mouse ID in workbook
+Cohort2_CNS_GR_1,Cohort2,,no,GR,GR/GR,media,2,0.951219512,no mouse ID in workbook
+Cohort2_CNS_GR_1,Cohort2,,no,GR,GR/GR,media,3,0.848780488,no mouse ID in workbook
+Cohort2_CNS_GR_1,Cohort2,,no,GR,GR/GR,25ug/ml MOG,1,5.195121951,no mouse ID in workbook
+Cohort2_CNS_GR_1,Cohort2,,no,GR,GR/GR,25ug/ml MOG,2,8.458536585,no mouse ID in workbook
+Cohort2_CNS_GR_1,Cohort2,,no,GR,GR/GR,25ug/ml MOG,3,9.497560976,no mouse ID in workbook
+Cohort2_CNS_GR_2,Cohort2,,no,GR,GR/GR,media,1,0.898989899,no mouse ID in workbook
+Cohort2_CNS_GR_2,Cohort2,,no,GR,GR/GR,media,2,1.101010101,no mouse ID in workbook
+Cohort2_CNS_GR_2,Cohort2,,no,GR,GR/GR,25ug/ml MOG,1,8.606060606,no mouse ID in workbook
+Cohort2_CNS_GR_2,Cohort2,,no,GR,GR/GR,25ug/ml MOG,2,9.535353535,no mouse ID in workbook
+Cohort3_CNS_GR_1,Cohort3,,no,GR,GR/GR,media,1,0.970149254,no mouse ID in workbook
+Cohort3_CNS_GR_1,Cohort3,,no,GR,GR/GR,media,2,1.029850746,no mouse ID in workbook
+Cohort3_CNS_GR_1,Cohort3,,no,GR,GR/GR,media,3,1,no mouse ID in workbook
+Cohort3_CNS_GR_1,Cohort3,,no,GR,GR/GR,25ug/ml MOG,1,6.365671642,no mouse ID in workbook
+Cohort3_CNS_GR_1,Cohort3,,no,GR,GR/GR,25ug/ml MOG,2,7.798507463,no mouse ID in workbook
+Cohort3_CNS_GR_1,Cohort3,,no,GR,GR/GR,25ug/ml MOG,3,7.574626866,no mouse ID in workbook
+Cohort4_CNS_1-1,Cohort4,1-Jan,no,GR,GR/GR,media,1,1.121621622,mouse ID in workbook
+Cohort4_CNS_1-1,Cohort4,1-Jan,no,GR,GR/GR,media,2,0.837837838,mouse ID in workbook
+Cohort4_CNS_1-1,Cohort4,1-Jan,no,GR,GR/GR,media,3,1.040540541,mouse ID in workbook
+Cohort4_CNS_1-1,Cohort4,1-Jan,no,GR,GR/GR,25ug/ml MOG,1,5.5,mouse ID in workbook
+Cohort4_CNS_1-1,Cohort4,1-Jan,no,GR,GR/GR,25ug/ml MOG,2,7.905405405,mouse ID in workbook
+Cohort4_CNS_1-1,Cohort4,1-Jan,no,GR,GR/GR,25ug/ml MOG,3,6.310810811,mouse ID in workbook
+Cohort4_CNS_3-1,Cohort4,1-Mar,no,GR,GR/GR,media,1,0.854572714,mouse ID in workbook
+Cohort4_CNS_3-1,Cohort4,1-Mar,no,GR,GR/GR,media,2,1.097451274,mouse ID in workbook
+Cohort4_CNS_3-1,Cohort4,1-Mar,no,GR,GR/GR,media,3,1.047976012,mouse ID in workbook
+Cohort4_CNS_3-1,Cohort4,1-Mar,no,GR,GR/GR,25ug/ml MOG,1,2.667166417,mouse ID in workbook
+Cohort4_CNS_3-1,Cohort4,1-Mar,no,GR,GR/GR,25ug/ml MOG,2,2.437781109,mouse ID in workbook
+Cohort4_CNS_3-1,Cohort4,1-Mar,no,GR,GR/GR,25ug/ml MOG,3,2.91904048,mouse ID in workbook
+Cohort2_CNS_rr_1,Cohort2,,no,rr,r/r,media,1,0.979591837,no mouse ID in workbook
+Cohort2_CNS_rr_1,Cohort2,,no,rr,r/r,media,2,1.020408163,no mouse ID in workbook
+Cohort2_CNS_rr_1,Cohort2,,no,rr,r/r,25ug/ml MOG,1,0.952380952,no mouse ID in workbook
+Cohort2_CNS_rr_1,Cohort2,,no,rr,r/r,25ug/ml MOG,2,2.081632653,no mouse ID in workbook
+Cohort4_CNS_1-3+2-2,Cohort4,1-3 + 2-2,yes,rr,r/r,media,1,1.040145985,mouse ID in workbook
+Cohort4_CNS_1-3+2-2,Cohort4,1-3 + 2-2,yes,rr,r/r,media,2,1.105839416,mouse ID in workbook
+Cohort4_CNS_1-3+2-2,Cohort4,1-3 + 2-2,yes,rr,r/r,media,3,0.854014599,mouse ID in workbook
+Cohort4_CNS_1-3+2-2,Cohort4,1-3 + 2-2,yes,rr,r/r,25ug/ml MOG,1,1.193430657,mouse ID in workbook
+Cohort4_CNS_1-3+2-2,Cohort4,1-3 + 2-2,yes,rr,r/r,25ug/ml MOG,2,2.167883212,mouse ID in workbook
+Cohort4_CNS_1-3+2-2,Cohort4,1-3 + 2-2,yes,rr,r/r,25ug/ml MOG,3,1.467153285,mouse ID in workbook
+Cohort2_CNS_Tie_1,Cohort2,,no,Tie,Tie2Cre r/r a,media,1,1.2,no mouse ID in workbook
+Cohort2_CNS_Tie_1,Cohort2,,no,Tie,Tie2Cre r/r a,media,2,0.84,no mouse ID in workbook
+Cohort2_CNS_Tie_1,Cohort2,,no,Tie,Tie2Cre r/r a,media,3,0.96,no mouse ID in workbook
+Cohort2_CNS_Tie_1,Cohort2,,no,Tie,Tie2Cre r/r a,25ug/ml MOG,1,4.9875,no mouse ID in workbook
+Cohort2_CNS_Tie_1,Cohort2,,no,Tie,Tie2Cre r/r a,25ug/ml MOG,2,3.8925,no mouse ID in workbook
+Cohort2_CNS_Tie_1,Cohort2,,no,Tie,Tie2Cre r/r a,25ug/ml MOG,3,3.975,no mouse ID in workbook
+Cohort2_CNS_Tie_2,Cohort2,,no,Tie,Tie2Cre r/r b,media,1,0.865671642,no mouse ID in workbook
+Cohort2_CNS_Tie_2,Cohort2,,no,Tie,Tie2Cre r/r b,media,2,1.164179104,no mouse ID in workbook
+Cohort2_CNS_Tie_2,Cohort2,,no,Tie,Tie2Cre r/r b,media,3,0.970149254,no mouse ID in workbook
+Cohort2_CNS_Tie_2,Cohort2,,no,Tie,Tie2Cre r/r b,25ug/ml MOG,1,2.194029851,no mouse ID in workbook
+Cohort2_CNS_Tie_2,Cohort2,,no,Tie,Tie2Cre r/r b,25ug/ml MOG,2,3.194029851,no mouse ID in workbook
+Cohort2_CNS_Tie_2,Cohort2,,no,Tie,Tie2Cre r/r b,25ug/ml MOG,3,1.850746269,no mouse ID in workbook
+Cohort4_CNS_3-4,Cohort4,4-Mar,no,Tie,Tie2r/r,media,1,1.110864745,mouse ID in workbook
+Cohort4_CNS_3-4,Cohort4,4-Mar,no,Tie,Tie2r/r,media,2,1.110864745,mouse ID in workbook
+Cohort4_CNS_3-4,Cohort4,4-Mar,no,Tie,Tie2r/r,media,3,0.77827051,mouse ID in workbook
+Cohort4_CNS_3-4,Cohort4,4-Mar,no,Tie,Tie2r/r,25ug/ml MOG,1,0.678492239,mouse ID in workbook
+Cohort4_CNS_3-4,Cohort4,4-Mar,no,Tie,Tie2r/r,25ug/ml MOG,2,0.751662971,mouse ID in workbook
+Cohort4_CNS_3-4,Cohort4,4-Mar,no,Tie,Tie2r/r,25ug/ml MOG,3,0.864745011,mouse ID in workbook
+Cohort2_CNS_CD_1,Cohort2,,no,CD,CD4 r/r,media,1,0.9625,no mouse ID in workbook
+Cohort2_CNS_CD_1,Cohort2,,no,CD,CD4 r/r,media,2,1.0375,no mouse ID in workbook
+Cohort2_CNS_CD_1,Cohort2,,no,CD,CD4 r/r,25ug/ml MOG,1,0.8,no mouse ID in workbook
+Cohort2_CNS_CD_1,Cohort2,,no,CD,CD4 r/r,25ug/ml MOG,2,1.725,no mouse ID in workbook
+Cohort2_CNS_CD_1,Cohort2,,no,CD,CD4 r/r,25ug/ml MOG,3,1.375,no mouse ID in workbook
+Cohort3_CNS_CD_1,Cohort3,,no,CD,CD4 r/r,media,1,1.126279863,no mouse ID in workbook
+Cohort3_CNS_CD_1,Cohort3,,no,CD,CD4 r/r,media,2,1.023890785,no mouse ID in workbook
+Cohort3_CNS_CD_1,Cohort3,,no,CD,CD4 r/r,media,3,0.849829352,no mouse ID in workbook
+Cohort3_CNS_CD_1,Cohort3,,no,CD,CD4 r/r,25ug/ml MOG,1,1.372013652,no mouse ID in workbook
+Cohort3_CNS_CD_1,Cohort3,,no,CD,CD4 r/r,25ug/ml MOG,2,1.156996587,no mouse ID in workbook
+Cohort3_CNS_CD_1,Cohort3,,no,CD,CD4 r/r,25ug/ml MOG,3,1.23890785,no mouse ID in workbook
+Cohort3_CNS_CD_2,Cohort3,,no,CD,CD4 r/r,media,1,0.984466019,no mouse ID in workbook
+Cohort3_CNS_CD_2,Cohort3,,no,CD,CD4 r/r,media,2,0.652427184,no mouse ID in workbook
+Cohort3_CNS_CD_2,Cohort3,,no,CD,CD4 r/r,media,3,1.363106796,no mouse ID in workbook
+Cohort3_CNS_CD_2,Cohort3,,no,CD,CD4 r/r,25ug/ml MOG,1,1.182524272,no mouse ID in workbook
+Cohort3_CNS_CD_2,Cohort3,,no,CD,CD4 r/r,25ug/ml MOG,2,1.351456311,no mouse ID in workbook
+Cohort3_CNS_CD_2,Cohort3,,no,CD,CD4 r/r,25ug/ml MOG,3,1.52038835,no mouse ID in workbook
