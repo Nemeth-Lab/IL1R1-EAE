@@ -548,6 +548,201 @@ score_timecourse_plot_Fig3 <- function(summary_data, x_max = 56, x_step = 5) {
 }
 ```
 
+
+```{r}
+# =============================================================================
+# Use the S1 (all-genotype) statistics for the Figure 1 and Figure 2 CLDs
+# =============================================================================
+#
+# WHY: build_panels() currently calls dunn_cld() and km_pairwise() on the
+# *filtered* data, so each figure's letters come from a model containing only
+# that figure's genotypes. A smaller comparison set means a weaker multiple-
+# comparison correction, so letters separate groups that the full 11-genotype
+# S1 analysis does not.
+#
+# FIX: compute the stats ONCE on all genotypes, then reuse those adjusted
+# p-values for every figure, re-deriving letters over only the displayed
+# genotypes. Restricting to a subset of pairs can only remove constraints, so
+# any pair S1 calls different stays different; the letters are just relabeled
+# compactly for the genotypes actually shown.
+#
+# Paste this block AFTER your existing helper functions — the two redefined
+# functions (build_panels, combine_panels is untouched) override the originals.
+# Passing no ref_stats reproduces the current behaviour exactly, so Figures 3
+# and 4 are unaffected.
+# =============================================================================
+
+
+# ---- 1. Derive a CLD from an already-computed pairwise table ----------------
+#
+# Accepts either shape used in this script:
+#   Dunn-style     : Comparison ("A - B"), P_adjusted
+#   log-rank-style : Group_1, Group_2, Adj_P
+# Pairs involving genotypes outside `groups` are dropped; pairs absent from the
+# table (e.g. two groups with zero events, which km_pairwise() skips) stay at
+# p = 1, i.e. "not different" — same convention as cld_from_pairs().
+
+pair_cols <- function(results) {
+  if ("Comparison" %in% names(results)) {
+    pairs <- str_split_fixed(as.character(results$Comparison), " - ", 2)
+    list(g1 = pairs[, 1], g2 = pairs[, 2], p = results$P_adjusted)
+  } else if (all(c("Group_1", "Group_2") %in% names(results))) {
+    list(g1 = as.character(results$Group_1),
+         g2 = as.character(results$Group_2),
+         p  = results$Adj_P)
+  } else {
+    stop("pair_cols(): expected either `Comparison` or `Group_1`/`Group_2`.")
+  }
+}
+
+# Returns list(table = filtered rows, cld = tibble(Genotype, Letter)),
+# matching the shape dunn_cld() returns so it drops straight into build_panels().
+stats_from_reference <- function(results, groups, threshold = 0.05) {
+  pc   <- pair_cols(results)
+  keep <- pc$g1 %in% groups & pc$g2 %in% groups
+
+  letters <- cld_from_pairs(pc$g1[keep], pc$g2[keep], pc$p[keep],
+                            groups, threshold)
+
+  list(
+    table = results[keep, , drop = FALSE],
+    cld   = tibble(Genotype = factor(groups, levels = groups),
+                   Letter   = unname(letters))
+  )
+}
+
+
+# ---- 2. build_panels() with an optional reference stats object --------------
+#
+#   build_panels(genos)                     -> as before (subset stats)
+#   build_panels(genos, ref_stats = S1$stats) -> letters and p-values from S1
+
+build_panels <- function(genos, ref_stats = NULL) {
+  keep <- function(df) {
+    df %>%
+      filter(Genotype %in% genos) %>%
+      mutate(Genotype = factor(Genotype, levels = genos)) %>%
+      droplevels()
+  }
+  scores <- keep(long_df_single)
+  onset  <- keep(onsetday)
+  peak   <- keep(peakday)
+  auc    <- keep(auc_individual)
+
+  score_summary <- scores %>%
+    group_by(Genotype, Day, Day_num) %>%
+    summarize(N = sum(!is.na(Score)),
+              MeanScore = mean(Score, na.rm = TRUE),
+              SEM = sd(Score, na.rm = TRUE) / sqrt(N),
+              .groups = "drop")
+
+  km_data <- onset %>% transmute(AnimalID, Genotype, Cohort,
+                                 time = Day_of_Onset, event = as.integer(ifOnset))
+
+  # --- the only real change: where the pairwise stats come from -------------
+  if (is.null(ref_stats)) {
+    auc_stats  <- dunn_cld(auc$AUC, auc$Genotype)
+    peak_stats <- dunn_cld(peak$Peak_score, peak$Genotype)
+    km_results <- km_pairwise(km_data)
+    kw_table   <- list_rbind(
+      list(AUC        = kw_row(kruskal.test(AUC ~ Genotype, data = auc)),
+           Peak_score = kw_row(kruskal.test(Peak_score ~ Genotype, data = peak))),
+      names_to = "Outcome")
+  } else {
+    auc_stats  <- stats_from_reference(ref_stats$AUC_Dunn,       genos)
+    peak_stats <- stats_from_reference(ref_stats$PeakScore_Dunn, genos)
+    km_results <- stats_from_reference(ref_stats$KM_LogRank,     genos)$table
+    kw_table   <- ref_stats$Kruskal_Wallis   # omnibus across all genotypes
+  }
+
+  # km_labeled_plot() re-derives its letters from whatever `results` it is
+  # handed, so passing the filtered S1 rows is all that is needed here.
+  km <- km_labeled_plot(km_data, km_results)
+
+  list(
+    plots = list(
+      scores = score_timecourse_plot(score_summary),
+      auc    = bar_dot_plot(auc,  AUC,        auc_stats$cld,  "AUC",                200),
+      km     = km$plot,
+      peak   = bar_dot_plot(peak, Peak_score, peak_stats$cld, "Peak disease score", 5)
+    ),
+    stats = list(
+      Kruskal_Wallis = kw_table,
+      AUC_Dunn       = auc_stats$table,
+      PeakScore_Dunn = peak_stats$table,
+      KM_LogRank     = km_results,
+      Incidence      = km$inc
+    )
+  )
+}
+
+
+# ---- 3. Sanity check: do the letters agree with the p-values? ---------------
+#
+# Flags any pair sharing a letter despite p < threshold, or separated despite
+# p >= threshold. Returns an empty tibble when the CLD is self-consistent.
+
+check_cld <- function(results, cld, threshold = 0.05) {
+  pc  <- pair_cols(results)
+  key <- setNames(as.character(cld$Letter), as.character(cld$Genotype))
+  shares <- function(a, b) {
+    la <- strsplit(key[[a]], "")[[1]]; lb <- strsplit(key[[b]], "")[[1]]
+    length(intersect(la, lb)) > 0
+  }
+  ok <- pc$g1 %in% names(key) & pc$g2 %in% names(key)
+  tibble(Group_1 = pc$g1[ok], Group_2 = pc$g2[ok], Adj_P = pc$p[ok]) %>%
+    mutate(
+      same_letter = map2_lgl(Group_1, Group_2, shares),
+      problem = case_when(
+        Adj_P <  threshold &  same_letter ~ "significant but shares a letter",
+        Adj_P >= threshold & !same_letter ~ "not significant but separated",
+        TRUE ~ NA_character_)
+    ) %>%
+    filter(!is.na(problem))
+}
+
+
+# =============================================================================
+# USAGE
+# =============================================================================
+#
+# all_genos <- c("WT", "GR", "rr", "Tie2flox", "Tie", "Slco",
+#                "Lysm", "CXC", "Vglut", "CamK", "CD")
+#
+# # S1 first — this is now the single source of truth for Figs 1 and 2
+# S1   <- build_panels(all_genos)
+#
+# fig1 <- build_panels(c("WT", "GR", "Tie2flox", "Tie", "Slco", "rr"),
+#                      ref_stats = S1$stats)
+# fig2 <- build_panels(c("WT", "GR", "rr", "Vglut", "Lysm", "CXC", "CamK", "CD"),
+#                      ref_stats = S1$stats)
+#
+# # Figures 3 and 4 are separate cohorts: leave ref_stats off.
+#
+# # Verify (each should return 0 rows):
+# check_cld(fig2$stats$AUC_Dunn,       fig2$stats$AUC_Dunn       %>% {NULL})  # see note
+# check_cld(S1$stats$KM_LogRank,       S1$stats$Incidence %>% select(Genotype, Letter = cld))
+#
+# Note: bar CLDs live inside build_panels(); to check them, capture the cld
+# tibble by calling stats_from_reference() directly, e.g.
+#   a <- stats_from_reference(S1$stats$AUC_Dunn, fig2_genos)
+#   check_cld(a$table, a$cld)
+#
+#
+# EXPECTED CHANGES TO FIGURE 2 (from the S1 adjusted p-values):
+#   Panel B (AUC)          CXC   bc -> abc   (vs WT p = 0.064, n.s.)
+#   Panel C (incidence)    Lysm  c  -> bc    (vs rr p = 0.634, n.s.)
+#   Panel D (peak score)   CXC   bc -> abc   (vs WT p = 0.098, n.s.)
+#                          Lysm  c  -> bc    (vs GR p = 0.087, n.s.)
+#                          CD    c  -> bc    (vs GR p = 0.058, n.s.)
+#
+# EXPECTED CHANGE TO FIGURE 1:
+#   Panel C (incidence)    Tie and Slco become indistinguishable (p = 0.058),
+#                          so they must share a letter.
+# =============================================================================
+```
+
+
 ## Data Wrangling 
 
 ```{r}
@@ -596,8 +791,6 @@ onsetday <- peakday <- auc_individual <- animals
 
 # Figure S1
 
-
-# Figure S1
 
 ## S1 data and summary stats
 ```{r s1-summary}
@@ -721,6 +914,11 @@ write.xlsx(
 
 ### S1 combined figure
 ```{r s1-combined, fig.width=14, fig.height=10}
+ all_genos <- c("WT", "GR", "rr", "Tie2flox", "Tie", "Slco",
+                "Lysm", "CXC", "Vglut", "CamK", "CD")
+
+S1   <- build_panels(all_genos)
+
 s1_grid <- combine_panels(list(scores = s1a, auc = s1b, km = s1c, peak = s1e))
 s1_grid
 ggsave(file.path(supp_dir, "FigureS1.png"), plot = s1_grid, width = 14, height = 10, dpi = 300)
@@ -730,9 +928,10 @@ ggsave(file.path(supp_dir, "FigureS1.png"), plot = s1_grid, width = 14, height =
 
 ## Figure 1a - Clinical Scores Endothelial Lines 
 ```{r}
-fig1_genotypes <- c("WT", "GR", "Tie2flox", "rr", "Tie", "Slco")
+fig1_genotypes <- c("WT", "GR", "rr", "Tie2flox", "Tie", "Slco")
 
-fig1 <- build_panels(fig1_genotypes)
+fig1 <- build_panels(fig1_genotypes,
+                    ref_stats = S1$stats)
 
 fig1_grid <- combine_panels(fig1$plots)
 fig1_grid
@@ -740,13 +939,13 @@ fig1_grid
 ggsave(file.path(main_dir, "Figure1.png"), plot = fig1_grid,
        width = 14, height = 10, dpi = 300)
 
-write.xlsx(fig1$stats, file.path(main_dir, "Figure1_stats.xlsx"), overwrite = TRUE)
 ```
 # Figure S2 - Gene Dosage Effect (GR vs GR/Il1Rr/r) 
 ```{r}
 fig2_genotypes <- c("WT", "GR", "rr", "Vglut", "Lysm", "CXC", "CamK", "CD")
 
-fig2 <- build_panels(fig2_genotypes)
+fig2 <- build_panels(fig2_genotypes,
+                    ref_stats = S1$stats)
 
 fig2_grid <- combine_panels(fig2$plots)
 fig2_grid
@@ -754,7 +953,7 @@ fig2_grid
 ggsave(file.path(main_dir, "Figure2.png"), plot = fig2_grid,
        width = 14, height = 10, dpi = 300)
 
-write.xlsx(fig2$stats, file.path(main_dir, "Figure2_stats.xlsx"), overwrite = TRUE)
+
 ```
 # Figure S2 - Data Wrangling Gene Dosage
 
@@ -1000,7 +1199,7 @@ long_prolif <- prolif_scores %>%
 ```
 
 
-#### Figure 3a - Clinical Scores
+#### Clinical Scores - Not in manuscript
 ```{r}
 fig3a <- score_timecourse_plot_Fig3(score_summary(long_prolif), x_max = 20, x_step = 2)
 fig3a
@@ -1033,7 +1232,7 @@ write.xlsx(
 )
 ```
 
-#### Fig 3b - AUC Stats
+####  AUC Stats - Not in manuscript
 ```{r}
 # Onset, peak and AUC for every proliferation animal (one row per animal)
 animals_prolif <- animal_outcomes(long_prolif)
@@ -1052,7 +1251,7 @@ auc_prolif_dunn <- dunn_cld(animals_prolif$AUC, animals_prolif$Genotype)   # Bon
 auc_prolif_dunn$table
 ```
 
-#### Fig 3b - AUC Figure
+#### AUC Figure - Not in manuscript
 
 ```{r}
 y_max_3b <- 1.2 * max(animals_prolif$AUC)
@@ -1070,74 +1269,87 @@ ggsave(file.path(main_dir, "Fig3b.png"), plot = fig3b, width = 5, height = 4, dp
 
 ```
 
+Proliferation data are analysed at the well level with a random intercept for
+animal, so wells are nested within animals rather than treated as independent.
 
+```{r fig3-setup}
+library(lmerTest)   # Satterthwaite df, so anova() on an lmer returns p-values
 
-### Fig 3d - Spleen Proliferation scores Data Wrangling
+offset <- 0.2       # media bars sit 0.2 left of each genotype position, MOG 0.2 right
 
-```{r}
-# read.csv turns "/" in column names into ".", so "GR/GR" becomes "GR.GR", etc.
-spl_prolif <- read.csv(file.path(raw_dir, "SPL_StimIndex EAE_MOG 25.csv")) %>%
-  rename(treatment = X) %>%
-  pivot_longer(-treatment, names_to = "AnimalID", values_to = "value", values_drop_na = TRUE) %>%
+# Shared x-axis treatment: genotype_labels holds plotmath expressions, so they
+# have to be indexed by the break values and wrapped in as.expression().
+genotype_axis <- list(
+  scale_x_discrete(labels = function(x) as.expression(lapply(genotype_labels[x], `[[`, 1))),
+  labs(x = NULL),
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1))
+)
+```
+
+#### Fig 3a - Spleen proliferation stats
+
+```{r fig3a-spleen-wrangle}
+# Well-level: same file, without the per-mouse averaging step
+spl_wells <- read.csv(file.path(raw_dir, "SPL_StimIndex_EAE_MOG25_by_animal.csv")) %>%
   mutate(
-    value     = as.numeric(value),
-    treatment = factor(treatment, levels = c("media", "25ug/ml MOG")),
-    Genotype  = case_when(
-      str_detect(AnimalID, "GR.GR")         ~ "GR",
-      str_detect(AnimalID, "IL1R1r.r")      ~ "rr",
-      str_detect(AnimalID, "CD4Cre.R1r.r")  ~ "CD",
-      str_detect(AnimalID, "Tie2Cre.R1r.r") ~ "Tie"
-    ),
-    Genotype  = factor(Genotype, levels = fig3_genotypes)
+    Genotype  = factor(Genotype,  levels = fig3_genotypes),
+    Treatment = factor(Treatment, levels = c("media", "25ug/ml MOG"))
+  ) %>%
+  rename(treatment = Treatment, value = SI) %>%
+  mutate(
+    log2_SI = log2(value),
+    MouseID = factor(MouseID)
   )
 
-# Stop if any animal's column name didn't match a genotype
-unmatched <- unique(spl_prolif$AnimalID[is.na(spl_prolif$Genotype)])
-if (length(unmatched) > 0) stop("No genotype found for: ", paste(unmatched, collapse = ", "))
+# Wells per mouse, and mice per genotype -- check before modelling.
+# Mice, not wells, drive the between-genotype comparison.
+spl_wells %>%
+  filter(treatment == "25ug/ml MOG") %>%
+  group_by(Genotype) %>%
+  summarize(n_mice = n_distinct(MouseID), n_wells = n(),
+            wells_per_mouse = n_wells / n_mice, .groups = "drop")
 
-
-spl_animal <- read.csv(file.path(raw_dir, "SPL_StimIndex_EAE_MOG25_by_animal.csv")) %>%
-  mutate(Genotype  = factor(Genotype, levels = fig3_genotypes),
-         Treatment = factor(Treatment, levels = c("media", "25ug/ml MOG"))) %>%
-  group_by(MouseID, Cohort, Genotype, Treatment) %>%
-  summarize(SI = mean(SI), n_wells = n(), .groups = "drop") %>%
-  rename(treatment = Treatment, value = SI) %>%   # same names as the old spl_prolif
-  mutate(log2_SI = log2(value))
-
-count(spl_animal, Genotype, treatment)   # GR 8, rr 7, Tie 6, CD 4
+# Any wells that could not be traced back to a mouse? Those cannot enter the
+# random effect honestly -- decide explicitly rather than letting them through.
+spl_wells %>% filter(is.na(MouseID) | MouseID == "") %>% count(Genotype, treatment)
 ```
 
-### Fig 3c - Stats
+```{r fig3a-spleen-stats}
+spl_mog_wells <- spl_wells %>% filter(treatment == "25ug/ml MOG") %>% droplevels()
 
-```{r}
-spl_mog <- spl_animal %>% filter(treatment == "25ug/ml MOG") %>% droplevels()
+# Between-genotype comparison of the MOG response, wells nested in mice
+fit_mog_spl <- lmer(log2_SI ~ Genotype + (1 | MouseID), data = spl_mog_wells)
 
-# One value per mouse -> n = mice
-fit_mog <- lm(log2_SI ~ Genotype, data = spl_mog)
-check_residuals(fit_mog)
-anova(fit_mog)
+if (isSingular(fit_mog_spl)) {
+  warning("Spleen model is singular: between-mouse variance ~ 0. ",
+          "Report the per-animal result instead of this fit.")
+}
+anova(fit_mog_spl)              # Satterthwaite denominator df ~ number of mice
+summary(fit_mog_spl)$varcor     # between-mouse vs residual (between-well) variance
 
-mog_pairs <- emmeans(fit_mog, ~ Genotype) |>
+mog_pairs_spl <- emmeans(fit_mog_spl, ~ Genotype) |>
   pairs(adjust = "bonferroni") |>
   as.data.frame()
-mog_pairs
+mog_pairs_spl
 
-pair_groups <- str_split_fixed(mog_pairs$contrast, " - ", 2)
-mog_letters <- cld_from_pairs(pair_groups[, 1], pair_groups[, 2], mog_pairs$p.value,
-                              levels(spl_mog$Genotype))
-cld_spl <- tibble(Genotype = factor(names(mog_letters), levels = levels(spl_mog$Genotype)),
-                  Letter   = unname(mog_letters))
+pair_groups_spl <- str_split_fixed(mog_pairs_spl$contrast, " - ", 2)
+mog_letters_spl <- cld_from_pairs(pair_groups_spl[, 1], pair_groups_spl[, 2],
+                                  mog_pairs_spl$p.value,
+                                  levels(spl_mog_wells$Genotype))
+cld_spl <- tibble(Genotype = factor(names(mog_letters_spl),
+                                    levels = levels(spl_mog_wells$Genotype)),
+                  Letter   = unname(mog_letters_spl))
 
-# Did each genotype respond to MOG? (paired: same mouse in media and MOG)
-fit_spl <- lmer(log2_SI ~ Genotype * treatment + (1 | MouseID), data = spl_animal)
-emmeans(fit_spl, ~ treatment | Genotype) |> pairs()
+# Did each genotype respond to MOG? Same mouse contributes media and MOG wells.
+fit_spl_full <- lmer(log2_SI ~ Genotype * treatment + (1 | MouseID), data = spl_wells)
+anova(fit_spl_full)
+emmeans(fit_spl_full, ~ treatment | Genotype) |> pairs(adjust = "bonferroni")
 ```
-### Figure 3c- SPL Proliferation 
 
-```{r}
-offset <- 0.2   # media bars sit 0.2 left of each genotype position, MOG bars 0.2 right
+#### Fig 3a - Spleen proliferation figure
 
-spl_plot <- spl_animal %>%
+```{r fig3a-spleen-figure}
+spl_plot <- spl_wells %>%
   mutate(x_pos = as.numeric(Genotype) + if_else(treatment == "media", -offset, offset))
 
 # Letters over the MOG bars (genotype comparison of MOG responses)
@@ -1147,76 +1359,104 @@ spl_letters <- spl_plot %>%
   summarize(x_pos = first(x_pos), y_pos = max(value), .groups = "drop") %>%
   left_join(cld_spl, by = "Genotype")
 
-y_top <- 1.2 * max(spl_plot$value)
+y_top_spl <- 1.2 * max(spl_plot$value)
 
-fig3c <- ggplot(spl_plot, aes(x = Genotype, y = value, fill = treatment)) +
+fig3a <- ggplot(spl_plot, aes(x = Genotype, y = value, fill = treatment)) +
   stat_summary(fun = mean, geom = "bar", color = "black", linewidth = 0.85,
                width = 0.75, position = position_dodge(width = 0.8)) +
   stat_summary(fun.data = mean_se, geom = "errorbar", color = "black", linewidth = 1,
                width = 0.25, position = position_dodge(width = 0.8)) +
   geom_point(aes(x = x_pos), color = "black", size = 2, show.legend = FALSE,
              position = position_jitter(width = 0.08, height = 0, seed = 1)) +
-  geom_text(data = spl_letters, aes(x = x_pos, y = y_pos + 0.04 * y_top, label = Letter),
+  geom_text(data = spl_letters,
+            aes(x = x_pos, y = y_pos + 0.04 * y_top_spl, label = Letter),
             inherit.aes = FALSE, vjust = 0, size = 6, fontface = "bold") +
   scale_fill_manual(values = c("media" = "#F4978E", "25ug/ml MOG" = "#40CFD3"),
-                    labels = c("Media", "MOG (25 \u00b5g/ml)"), name = NULL) +
-  scale_x_discrete(labels = genotype_labels) +
+                    labels = c("Media", "MOG (25 µg/ml)"), name = NULL) +
   scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
-  coord_cartesian(ylim = c(0, y_top)) +
-  labs(x = "Genotype", y = "Spleen Stimulation Index") +
+  coord_cartesian(ylim = c(0, y_top_spl)) +
+  labs(y = "Spleen Stimulation Index") +
+  genotype_axis +
   theme_paper() +
-  theme(axis.text.x = element_text(angle = 30, hjust = 1),
-        legend.position = "inside", legend.position.inside = c(0.85, 0.92))
+  theme(legend.position = "inside", legend.position.inside = c(0.75, 0.8))
 
-fig3c
-ggsave(file.path(main_dir, "Fig3c.png"), plot = fig3c, width = 6, height = 5, dpi = 300)
+fig3a
+ggsave(file.path(main_dir, "Fig3a.png"), plot = fig3a, width = 6, height = 5, dpi = 300)
 ```
-```{r}
-cns_sample <- read.csv(file.path(raw_dir, "CNS_StimIndex_MOG25_by_sample.csv")) %>%
-  mutate(Genotype  = factor(Genotype, levels = fig3_genotypes),
-         Treatment = factor(Treatment, levels = c("media", "25ug/ml MOG"))) %>%
-  group_by(SampleID, Cohort, Genotype, Treatment) %>%
-  summarize(SI = mean(SI), n_wells = n(), .groups = "drop") %>%
+
+#### Fig 3b - CNS Proliferation Stats
+
+```{r fig3b-cns-wrangle}
+cns_wells <- read.csv(file.path(raw_dir, "CNS_StimIndex_MOG25_by_sample.csv")) %>%
+  mutate(
+    Genotype  = factor(Genotype,  levels = fig3_genotypes),
+    Treatment = factor(Treatment, levels = c("media", "25ug/ml MOG"))
+  ) %>%
   rename(treatment = Treatment, value = SI) %>%
-  mutate(log2_SI = log2(value))
+  mutate(
+    log2_SI = log2(value),
+    MouseID = factor(Mouse)
+  )
 
-count(cns_sample, Genotype, treatment)   # GR 5, rr 2, Tie 3, CD 3
+# Mice, not wells, carry the between-genotype comparison. The CNS set is small,
+# so look at this before fitting anything.
+cns_wells %>%
+  filter(treatment == "25ug/ml MOG") %>%
+  group_by(Genotype) %>%
+  summarize(n_mice = n_distinct(MouseID), n_wells = n(),
+            wells_per_mouse = n_wells / n_mice, .groups = "drop")
+
+# Wells that could not be traced to a mouse cannot honestly enter the random
+# effect -- decide on these explicitly rather than letting them through.
+cns_wells %>% filter(is.na(MouseID) | MouseID == "") %>% count(Genotype, treatment)
+
+# Pooled CNS preparations: if a row represents several mice, MouseID should be
+# the pool, and that pool is one unit -- not one mouse per contributing animal.
 ```
-#### Figure 3D - CNS Proliferation
 
-```{r}
-# --- Stats: genotype comparison of the MOG response (one value per CNS sample) ---
-cns_mog <- cns_sample %>% filter(treatment == "25ug/ml MOG") %>% droplevels()
-count(cns_mog, Genotype)   # GR 5, rr 2, Tie 3, CD 3
+```{r fig3b-cns-stats}
+cns_mog_wells <- cns_wells %>% filter(treatment == "25ug/ml MOG") %>% droplevels()
 
-fit_cns <- lm(log2_SI ~ Genotype, data = cns_mog)
-check_residuals(fit_cns)
-anova(fit_cns)
+# Between-genotype comparison of the MOG response, wells nested in mice
+fit_mog_cns <- lmer(log2_SI ~ Genotype + (1 | MouseID), data = cns_mog_wells)
 
-cns_pairs <- emmeans(fit_cns, ~ Genotype) |>
+# With 5, 2, 3 and 3 mice this is the model most likely to go singular. If
+# between-mouse variance is estimated at zero the random effect has collapsed
+# and the fit is equivalent to treating wells as independent -- the thing we are
+# avoiding -- so fall back to the per-animal analysis in that case.
+if (isSingular(fit_mog_cns)) {
+  warning("CNS model is singular: between-mouse variance ~ 0. ",
+          "Report the per-animal result instead of this fit.")
+}
+anova(fit_mog_cns)
+summary(fit_mog_cns)$varcor     # between-mouse vs residual (between-well) variance
+
+mog_pairs_cns <- emmeans(fit_mog_cns, ~ Genotype) |>
   pairs(adjust = "bonferroni") |>
   as.data.frame()
-cns_pairs
+mog_pairs_cns
 
-pair_groups <- str_split_fixed(cns_pairs$contrast, " - ", 2)
-cns_letters <- cld_from_pairs(pair_groups[, 1], pair_groups[, 2], cns_pairs$p.value,
-                              levels(cns_mog$Genotype))
-cld_cns <- tibble(Genotype = factor(names(cns_letters), levels = levels(cns_mog$Genotype)),
-                  Letter   = unname(cns_letters))
+pair_groups_cns <- str_split_fixed(mog_pairs_cns$contrast, " - ", 2)
+mog_letters_cns <- cld_from_pairs(pair_groups_cns[, 1], pair_groups_cns[, 2],
+                                  mog_pairs_cns$p.value,
+                                  levels(cns_mog_wells$Genotype))
+cld_cns <- tibble(Genotype = factor(names(mog_letters_cns),
+                                    levels = levels(cns_mog_wells$Genotype)),
+                  Letter   = unname(mog_letters_cns))
 
-# Did each genotype respond to MOG? (log2 SI vs 0, i.e. SI vs the media baseline of 1)
-cns_mog %>%
-  group_by(Genotype) %>%
-  summarize(n = n(), mean_log2_SI = mean(log2_SI),
-            p = t.test(log2_SI, mu = 0)$p.value, .groups = "drop") %>%
-  mutate(p_bonferroni = p.adjust(p, method = "bonferroni"))
+# Did each genotype respond to MOG? Same mouse contributes media and MOG wells.
+fit_cns_full <- lmer(log2_SI ~ Genotype * treatment + (1 | MouseID), data = cns_wells)
+anova(fit_cns_full)
+emmeans(fit_cns_full, ~ treatment | Genotype) |> pairs(adjust = "bonferroni")
+```
 
-# --- Figure ---
-offset <- 0.2
-cns_plot <- cns_sample %>%
+#### Fig 3b - CNS proliferation figure
+
+```{r fig3b-cns-figure}
+cns_plot <- cns_wells %>%
   mutate(x_pos = as.numeric(Genotype) + if_else(treatment == "media", -offset, offset))
 
-cns_letter_pos <- cns_plot %>%
+cns_letters <- cns_plot %>%
   filter(treatment == "25ug/ml MOG") %>%
   group_by(Genotype) %>%
   summarize(x_pos = first(x_pos), y_pos = max(value), .groups = "drop") %>%
@@ -1224,109 +1464,152 @@ cns_letter_pos <- cns_plot %>%
 
 y_top_cns <- 1.2 * max(cns_plot$value)
 
-fig3d <- ggplot(cns_plot, aes(x = Genotype, y = value, fill = treatment)) +
+fig3b <- ggplot(cns_plot, aes(x = Genotype, y = value, fill = treatment)) +
   stat_summary(fun = mean, geom = "bar", color = "black", linewidth = 0.85,
                width = 0.75, position = position_dodge(width = 0.8)) +
   stat_summary(fun.data = mean_se, geom = "errorbar", color = "black", linewidth = 1,
                width = 0.25, position = position_dodge(width = 0.8)) +
   geom_point(aes(x = x_pos), color = "black", size = 2, show.legend = FALSE,
              position = position_jitter(width = 0.08, height = 0, seed = 1)) +
-  geom_text(data = cns_letter_pos, aes(x = x_pos, y = y_pos + 0.04 * y_top_cns, label = Letter),
+  geom_text(data = cns_letters,
+            aes(x = x_pos, y = y_pos + 0.04 * y_top_cns, label = Letter),
             inherit.aes = FALSE, vjust = 0, size = 6, fontface = "bold") +
   scale_fill_manual(values = c("media" = "#F4978E", "25ug/ml MOG" = "#40CFD3"),
-                    labels = c("Media", "MOG (25 \u00b5g/ml)"), name = NULL) +
-    scale_x_discrete(labels = function(x) as.expression(lapply(genotype_labels[x], `[[`, 1))) + 
+                    labels = c("Media", "MOG (25 µg/ml)"), name = NULL) +
   scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
   coord_cartesian(ylim = c(0, y_top_cns)) +
-  labs(x = NULL, y = "CNS Stimulation Index") +
+  labs(y = "CNS Stimulation Index") +
+  genotype_axis +
   theme_paper() +
-  theme(axis.text.x = element_text(angle = 30, hjust = 1),
-        legend.position = "inside", legend.position.inside = c(0.85, 0.92))
+  theme(legend.position = "inside", legend.position.inside = c(0.75, 0.8))
 
-fig3d
-ggsave(file.path(main_dir, "Fig3d.png"), plot = fig3d, width = 6, height = 5, dpi = 300)
+fig3b
+ggsave(file.path(main_dir, "Fig3b.png"), plot = fig3b, width = 6, height = 5, dpi = 300)
 ```
 
-### Figure 3 combined
-```{r}
-# ---------- Combined figure ----------
-# Genotype names under the bars, no axis title, no legend (for panel B)
-genotype_axis <- list(
-  scale_x_discrete(labels = function(x) as.expression(lapply(genotype_labels[x], `[[`, 1))),
-  labs(x = NULL),
-  theme(axis.text.x = element_text(angle = 30, hjust = 1), legend.position = "none")
-)
+## Combination figure
 
+One legend only: suppressed in panel A, kept inside panel B. The legend theming
+stays on `fig3b` with `+` — putting it on the assembly with `&` would restore a
+legend in panel A as well.
+
+```{r fig3-combine}
 fig3_grid <- (
-  free(fig3a + theme(legend.position = "inside", legend.position.inside = c(0.3, 0.75),
-                     legend.title = element_blank()),
-       type = "label", side = "b") |              # let A's "Day" sit right under its own axis
-  (fig3b + genotype_axis)
-) / (
-  (fig3c + genotype_axis) |                      # genotype names under C too, no axis title
-  (fig3d + labs(x = NULL) +
-           theme(legend.position.inside = c(0.7, 0.85)))   # pull the legend in so it isn't cut off
+  (fig3a + theme(legend.position = "none")) |
+  (fig3b + theme(legend.position        = "inside",
+                 legend.position.inside = c(0.75, 0.8),
+                 legend.title           = element_blank(),
+                 legend.background      = element_rect(fill = "white", color = NA),
+                 legend.key.size        = unit(0.5, "cm")))
 ) +
   plot_annotation(tag_levels = "A", tag_suffix = ".") &
   theme(plot.tag = element_text(size = 16, face = "bold"))
 
 fig3_grid
-ggsave(file.path(main_dir, "Figure3.png"), plot = fig3_grid, width = 12, height = 10, dpi = 300)
+ggsave(file.path(main_dir, "Figure3.png"), plot = fig3_grid,
+       width = 11, height = 6, dpi = 300)
 ```
 
-### Fig 3 - Summary stats for export
-```{r}
-# ---------- Summary stats ----------
-# Stimulation index by genotype and treatment
-si_summary <- function(d) {
-  d %>%
+### Figure 3 — export combined proliferation statistics
+
+Collects the spleen and CNS mixed-model output into one workbook. Run after both
+stats chunks, so `fit_mog_w`, `fit_spl_w`, `cld_spl`, `fit_mog_cns_w`,
+`fit_cns_w` and `cld_cns` are in the environment.
+
+```{r fig3-export-stats-helpers}
+library(openxlsx)
+
+# anova() on an lmerTest fit keeps its terms in the rownames
+tidy_anova <- function(fit) {
+  as_tibble(as.data.frame(anova(fit)), rownames = "Term")
+}
+
+# Between-mouse vs residual (between-well) variance
+tidy_varcomp <- function(fit) {
+  as_tibble(as.data.frame(VarCorr(fit))) %>%
+    transmute(Group = grp, Variance = vcov, SD = sdcor)
+}
+
+# Descriptives. SEM is given both ways: across wells, and across per-mouse means
+# (the latter is the biologically meaningful one and matches the figure's n).
+prolif_descriptives <- function(wells) {
+  per_mouse <- wells %>%
+    group_by(Genotype, treatment, MouseID) %>%
+    summarize(mouse_SI = mean(value), .groups = "drop")
+
+  wells %>%
     group_by(Genotype, treatment) %>%
-    summarize(n = n(), mean_SI = mean(value), SEM_SI = sd(value) / sqrt(n),
-              mean_log2_SI = mean(log2_SI), .groups = "drop")
+    summarize(n_mice  = n_distinct(MouseID),
+              n_wells = n(),
+              mean_SI = mean(value),
+              SEM_SI_wells = sd(value) / sqrt(n()),
+              mean_log2_SI = mean(log2_SI),
+              .groups = "drop") %>%
+    left_join(
+      per_mouse %>%
+        group_by(Genotype, treatment) %>%
+        summarize(SEM_SI_mice = sd(mouse_SI) / sqrt(n()), .groups = "drop"),
+      by = c("Genotype", "treatment")
+    )
 }
 
-# Did each genotype respond to MOG? (log2 SI vs 0, Bonferroni across genotypes)
-baseline_tests <- function(mog) {
-  mog %>%
-    group_by(Genotype) %>%
-    summarize(n = n(), mean_log2_SI = mean(log2_SI),
-              t = unname(t.test(log2_SI, mu = 0)$statistic),
-              p = t.test(log2_SI, mu = 0)$p.value, .groups = "drop") %>%
-    mutate(p_bonferroni = p.adjust(p, method = "bonferroni"))
+# Marginal means on the log2 scale, with the fold change they correspond to
+tidy_emmeans <- function(fit, spec) {
+  as_tibble(as.data.frame(emmeans(fit, spec))) %>%
+    mutate(fold_change = 2^emmean, .after = emmean)
 }
 
-anova_table <- function(fit) as.data.frame(anova(fit)) %>% rownames_to_column("Term")
-
-write.xlsx(
+one_tissue <- function(wells, mog_fit, full_fit, cld, tissue) {
   list(
-    # Panel A: clinical scores
-    A_N_per_group      = fig3a_n,
-    A_Daily_mean_SEM   = fig3a_summary,
-    # Panel B: AUC
-    B_AUC_summary      = auc_prolif_all,
-    B_Kruskal_Wallis   = kw_row(kruskal_prolif_AUC),
-    B_AUC_Dunn         = auc_prolif_dunn$table,
-    # Panel C: spleen stimulation index (n = mice)
-    C_Spleen_summary   = si_summary(spl_animal),
-    C_Spleen_ANOVA     = anova_table(fit_mog),
-    C_Spleen_pairwise  = mog_pairs,
-    C_Spleen_vs_media  = baseline_tests(spl_mog),
-    # Panel D: CNS stimulation index (n = CNS samples)
-    D_CNS_summary      = si_summary(cns_sample),
-    D_CNS_ANOVA        = anova_table(fit_cns),
-    D_CNS_pairwise     = cns_pairs,
-    D_CNS_vs_media     = baseline_tests(cns_mog)
-  ),
-  file.path(main_dir, "Figure3_stats.xlsx"),
-  overwrite = TRUE
-)
+    Descriptives   = prolif_descriptives(wells),
+    CLD            = cld,
+    MOG_ANOVA      = tidy_anova(mog_fit),
+    MOG_emmeans    = tidy_emmeans(mog_fit, ~ Genotype),
+    MOG_pairwise   = as_tibble(as.data.frame(
+                       pairs(emmeans(mog_fit, ~ Genotype), adjust = "bonferroni"))),
+    MOG_varcomp    = tidy_varcomp(mog_fit),
+    Full_ANOVA     = tidy_anova(full_fit),
+    Within_geno    = as_tibble(as.data.frame(
+                       pairs(emmeans(full_fit, ~ treatment | Genotype),
+                             adjust = "bonferroni"))),
+    Full_varcomp   = tidy_varcomp(full_fit),
+    Model_info     = tibble(
+      Tissue      = tissue,
+      MOG_model   = paste(deparse(formula(mog_fit)),  collapse = " "),
+      Full_model  = paste(deparse(formula(full_fit)), collapse = " "),
+      N_obs_MOG   = nobs(mog_fit),
+      N_obs_full  = nobs(full_fit),
+      Singular_MOG  = isSingular(mog_fit),
+      Singular_full = isSingular(full_fit),
+      df_method   = "Satterthwaite (lmerTest)",
+      Adjustment  = "Bonferroni",
+      R_version   = paste(R.version$major, R.version$minor, sep = "."),
+      Exported_on = format(Sys.Date())
+    )
+  )
+}
 ```
 
-```{r}
-DC_df <- long_df %>%
-  filter(Cohort == "17", !Day_num %in% c(0, 56)) %>%
-  droplevels()
+```{r fig3-export-stats-write}
+spl_tables <- one_tissue(spl_wells, fit_mog_w,     fit_spl_w, cld_spl, "Spleen")
+cns_tables <- one_tissue(cns_wells, fit_mog_cns_w, fit_cns_w, cld_cns, "CNS")
+
+# Sheet names: panel letter + tissue + content, kept under Excel's 31-char limit
+sheets <- c(
+  setNames(spl_tables, paste0("A_SPL_", names(spl_tables))),
+  setNames(cns_tables, paste0("B_CNS_", names(cns_tables)))
+)
+stopifnot(all(nchar(names(sheets)) <= 31))
+
+write.xlsx(sheets, file = file.path(main_dir, "Figure3_stats.xlsx"),
+           overwrite = TRUE, asTable = FALSE)
+
+# Quick console check that both models behaved
+map_dfr(list(spl_tables, cns_tables), ~ .x$Model_info) %>%
+  select(Tissue, N_obs_MOG, Singular_MOG, Singular_full)
 ```
+
+
 
 ```{r}
 # Double Cre cohort (cohort 17): same quantification as the main dataset
@@ -1339,7 +1622,7 @@ DC_summary
 DConsetday <- DCpeakday <- DC_auc_individual <- DC_animals
 ```
 
-
+## Figure 4 
 ```{r}
 count(DC_animals, Genotype)   # animals per genotype in cohort 17
 
@@ -1349,39 +1632,60 @@ compare_groups <- function(y, g) {
 }
 n_geno <- nlevels(droplevels(DC_animals$Genotype))
 
-# ---------- Stats ----------
+# ---------- Stats (unchanged) ----------
 fig4_auc_stats  <- compare_groups(DC_animals$AUC,        DC_animals$Genotype)
 fig4_peak_stats <- compare_groups(DC_animals$Peak_score, DC_animals$Genotype)
 
 fig4_km_data    <- DC_animals %>%
   transmute(AnimalID, Genotype, Cohort, time = Day_of_Onset, event = as.integer(ifOnset))
 fig4_km_results <- km_pairwise(fig4_km_data)
-fig4_km         <- km_labeled_plot(fig4_km_data, fig4_km_results)
+fig4_km         <- km_labeled_plot(fig4_km_data, fig4_km_results)   # used for the incidence labels
 
-# ---------- Panels ----------
-fig4_plots <- list(
-  scores = score_timecourse_plot(DC_sum_df),
-  auc    = bar_dot_plot(DC_animals, AUC, fig4_auc_stats$cld,
-                        y_label = "AUC", y_max = 1.6 * max(DC_animals$AUC)),   # headroom for the legend
-  km     = fig4_km$plot,
-  peak   = bar_dot_plot(DC_animals, Peak_score, fig4_peak_stats$cld,
-                        y_label = "Peak disease score", y_max = 5)
-)
+# ---------- A: clinical scores, no legend (shared legend sits above panel C) ----------
+fig4_scores_panel <- score_timecourse_plot(DC_sum_df) +
+  theme(legend.position = "none")
 
-# Pack the KM legend entries at the top instead of spreading them over the full height
-n_km <- nrow(fig4_km$inc)
-fig4_plots$km[[2]] <- fig4_plots$km[[2]] +
-  scale_y_continuous(limits = c(n_km + 0.5 - 12, n_km + 0.5), expand = c(0, 0))
-# Wider legend panel (curves : legend = 1.2 : 1) and don't clip long genotype names
-fig4_plots$km[[2]] <- fig4_plots$km[[2]] + coord_cartesian(clip = "off")
-fig4_plots$km      <- fig4_plots$km + plot_layout(widths = c(1.2, 1))
+# ---------- B: AUC, one-column legend centered at the top ----------
+fig4_auc_panel <- bar_dot_plot(DC_animals, AUC, fig4_auc_stats$cld,
+                               y_label = "AUC", y_max = 1.6 * max(DC_animals$AUC)) +
+  theme(legend.position = "inside", legend.position.inside = c(0.5, 0.98),
+        legend.justification = c(0.5, 1), legend.title = element_blank(),
+        legend.text = element_text(size = 11), legend.key.size = unit(0.5, "cm"),
+        legend.background = element_blank()) +
+  guides(fill = guide_legend(ncol = 1))
 
-# ---------- Figure: A scores, B AUC, C KM, D peak score ----------
-fig4_grid <- combine_panels(fig4_plots)
+# ---------- C: KM curves, shared legend on top: genotype + incidence (d/n) + letter ----------
+fig4_km_panel <- survfit2(Surv(time, event) ~ Genotype, data = fig4_km_data) %>%
+  ggsurvfit(type = "risk", linewidth = 1) +
+  scale_color_manual(values = genotype_colors, labels = km_labels, name = NULL) +
+  scale_x_continuous(limits = c(0, 56), breaks = seq(0, 50, by = 10)) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(x = "Days", y = "Cumulative incidence") +
+  theme_paper() +
+  theme(legend.position      = "top",
+        legend.direction     = "vertical",
+        legend.justification = "left",
+        legend.text          = element_text(size = 11, hjust = 0),
+        legend.key.width     = unit(1, "cm"))
+
+# ---------- D: peak score ----------
+fig4_peak_panel <- bar_dot_plot(DC_animals, Peak_score, fig4_peak_stats$cld,
+                                y_label = "Peak disease score", y_max = 5) +
+  theme(legend.position = "none")
+
+# ---------- Figure 4: A scores, B AUC, C KM, D peak score ----------
+fig4_grid <- (fig4_scores_panel | fig4_auc_panel) /
+             (fig4_km_panel     | fig4_peak_panel) +
+  plot_annotation(tag_levels = "A", tag_suffix = ".") &
+  theme(plot.tag = element_text(size = 20, face = "bold"))
+
 fig4_grid
 ggsave(file.path(main_dir, "Figure4.png"), plot = fig4_grid, width = 14, height = 10, dpi = 300)
+``` 
 
-# ---------- Stats export ----------
+#### Fig 4 - Stats 
+```{r}
+# ---------- Stats export  ----------
 fig4_stats <- list(
   Summary        = DC_summary,
   AUC_pairwise   = fig4_auc_stats$table,
@@ -1396,5 +1700,8 @@ if (n_geno > 2) {
     names_to = "Outcome")
 }
 write.xlsx(fig4_stats, file.path(main_dir, "Figure4_stats.xlsx"), overwrite = TRUE)
+
 ```
+
+
 
