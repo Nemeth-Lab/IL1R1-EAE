@@ -812,7 +812,7 @@ peak_animals  <- animals %>% filter(!is.na(Peak_day)) %>% droplevels()
 ```{r s1a, fig.width=7.2, fig.height=4}
 s1a <- score_timecourse_plot(summary_df)
 s1a
-ggsave(file.path(supp_dir, "S1a.png"), plot = s1a, width = 7.2, height = 4, dpi = 300)
+ggsave(file.path(supp_dir,"panels",  "S1a.png"), plot = s1a, width = 7.2, height = 4, dpi = 300)
 ```
 
 ### S1b - AUC
@@ -825,7 +825,7 @@ kruskal_result_AUC
 
 s1b <- bar_dot_plot(animals, AUC, auc_dunn$cld, y_label = "AUC", y_max = 200)
 s1b
-ggsave(file.path(supp_dir, "S1b.png"), plot = s1b, width = 7.2, height = 4, dpi = 300)
+ggsave(file.path(supp_dir,"panels", "S1b.png"), plot = s1b, width = 7.2, height = 4, dpi = 300)
 ```
 
 ### S1c - KM incidence
@@ -842,27 +842,29 @@ km_results <- km_pairwise(km_df, p_adjust = "holm")
 km_results
 
 s1c <- km_labeled_plot(km_df, km_results)$plot
+
+s1c <- S1$plots$km[[1]]
 s1c
-ggsave(file.path(supp_dir, "S1c.png"), plot = s1c, width = 11, height = 5, dpi = 300)
+ggsave(file.path(supp_dir,"panels", "S1c.png"), plot = s1c, width = 11, height = 5, dpi = 300)
 ```
 
-### S1d - Day of onset (animals with onset)
-```{r s1d, fig.width=7.2, fig.height=4}
+
+```{r Day of onset (animals with onset), fig.width=7.2, fig.height=4}
 check_residuals(lm(Day_of_Onset ~ Genotype, data = onset_animals))
 
 kruskal_result_onset <- kruskal.test(Day_of_Onset ~ Genotype, data = onset_animals)
 onset_dunn <- dunn_cld(onset_animals$Day_of_Onset, onset_animals$Genotype)
 kruskal_result_onset
 
-s1d <- bar_dot_plot(onset_animals, Day_of_Onset, onset_dunn$cld,
+s1dOO <- bar_dot_plot(onset_animals, Day_of_Onset, onset_dunn$cld,
                     y_label = "Day of disease onset (score \u2265 1)",
                     y_max = 60, letter_y = 56)
-s1d
-ggsave(file.path(supp_dir, "S1d.png"), plot = s1d, width = 7.2, height = 4, dpi = 300)
+s1dOO
+
 ```
 
 ### S1e - Peak score
-```{r s1e, fig.width=7.2, fig.height=4}
+```{r Peak Score s1d, fig.width=7.2, fig.height=4}
 check_residuals(lm(Peak_score ~ Genotype, data = animals))
 
 kruskal_result_peakscore <- kruskal.test(Peak_score ~ Genotype, data = animals)
@@ -872,11 +874,12 @@ kruskal_result_peakscore
 s1e <- bar_dot_plot(animals, Peak_score, peakscore_dunn$cld,
                     y_label = "Peak disease score", y_max = 5)
 s1e
-ggsave(file.path(supp_dir, "S1e.png"), plot = s1e, width = 7.2, height = 4, dpi = 300)
+ggsave(file.path(supp_dir,"panels", "S1d.png"), plot = s1e, width = 7.2, height = 4, dpi = 300)
 ```
 
-### S1f - Day of peak score (animals with onset)
-```{r s1f, fig.width=7.2, fig.height=4}
+
+
+```{r Day of Onset - Removed from Manuscript, fig.width=7.2, fig.height=4}
 check_residuals(lm(Peak_day ~ Genotype, data = peak_animals))
 
 kruskal_result_peakday <- kruskal.test(Peak_day ~ Genotype, data = peak_animals)
@@ -887,7 +890,7 @@ s1f <- bar_dot_plot(peak_animals, Peak_day, peakday_dunn$cld,
                     y_label = "Day of peak score", y_max = 60,
                     y_breaks = seq(0, 60, by = 5))
 s1f
-ggsave(file.path(supp_dir, "S1f.png"), plot = s1f, width = 7.2, height = 4, dpi = 300)
+ggsave(file.path(supp_dir,"panels", "S1f.png"), plot = s1f, width = 7.2, height = 4, dpi = 300)
 ```
 
 ### S1 stats export
@@ -911,7 +914,7 @@ write.xlsx(
   overwrite = TRUE
 )
 ```
-
+ 
 ### S1 combined figure
 ```{r s1-combined, fig.width=14, fig.height=10}
  all_genos <- c("WT", "GR", "rr", "Tie2flox", "Tie", "Slco",
@@ -921,7 +924,7 @@ S1   <- build_panels(all_genos)
 
 s1_grid <- combine_panels(list(scores = s1a, auc = s1b, km = s1c, peak = s1e))
 s1_grid
-ggsave(file.path(supp_dir, "FigureS1.png"), plot = s1_grid, width = 14, height = 10, dpi = 300)
+ggsave(file.path(supp_dir,"figure",  "FigureS1.png"), plot = s1_grid, width = 14, height = 10, dpi = 300)
 ```
 
 # Figure 1 - Endothelial IL1r1 (Stats in Supp Fig 1)
@@ -930,13 +933,14 @@ ggsave(file.path(supp_dir, "FigureS1.png"), plot = s1_grid, width = 14, height =
 ```{r}
 fig1_genotypes <- c("WT", "GR", "rr", "Tie2flox", "Tie", "Slco")
 
-fig1 <- build_panels(fig1_genotypes,
-                    ref_stats = S1$stats)
+fig1 <- build_panels(fig1_genotypes, ref_stats = S1$stats)
+
+fig1$plots$km <- fig1$plots$km[[1]]   # curves only, drop the legend panel
 
 fig1_grid <- combine_panels(fig1$plots)
 fig1_grid
 
-ggsave(file.path(main_dir, "Figure1.png"), plot = fig1_grid,
+ggsave(file.path(main_dir,"figure", "Figure1.png"), plot = fig1_grid,
        width = 14, height = 10, dpi = 300)
 
 ```
@@ -947,10 +951,12 @@ fig2_genotypes <- c("WT", "GR", "rr", "Vglut", "Lysm", "CXC", "CamK", "CD")
 fig2 <- build_panels(fig2_genotypes,
                     ref_stats = S1$stats)
 
+fig2$plots$km <- fig2$plots$km[[1]]   # curves only, drop the legend panel
+
 fig2_grid <- combine_panels(fig2$plots)
 fig2_grid
 
-ggsave(file.path(main_dir, "Figure2.png"), plot = fig2_grid,
+ggsave(file.path(main_dir,"figure", "Figure2.png"), plot = fig2_grid,
        width = 14, height = 10, dpi = 300)
 
 
@@ -997,10 +1003,12 @@ s2_summary_stats
 
 #### Figure  
 ```{r}
-s2a <- score_timecourse_plot(summary_geno)
+s2a <- score_timecourse_plot(summary_geno) + theme(legend.position        = "inside",
+        legend.position.inside = c(0.02, 0.98),
+        legend.justification   = c(0, 1))
 s2a
 
-ggsave(file.path(supp_dir, "S2a.png"), plot = s2a, width = 7.2, height = 4, dpi = 300)
+ggsave(file.path(supp_dir,"panels", "S2a.png"), plot = s2a, width = 7.2, height = 4, dpi = 300)
 ```
 
 ### S2b - AUC Gene dosage
@@ -1020,10 +1028,14 @@ auc_geno$table
 s2b <- bar_dot_plot_pvalue(animals_geno, AUC,
                            y_label = "AUC", y_max = 100,
                            p_value = auc_geno$table$P,
-                           p_y     = max(animals_geno$AUC) + 5)
+                           p_y     = max(animals_geno$AUC) + 5) + 
+  guides(fill = guide_legend(ncol = 1)) +
+  theme(legend.position = "right",
+        legend.title    = element_blank(),
+        legend.key.size = unit(0.45, "cm"))
 s2b
 
-ggsave(file.path(supp_dir, "S2b.png"), plot = s2b, width = 4, height = 4, dpi = 300)
+ggsave(file.path(supp_dir,"panels", "S2b.png"), plot = s2b, width = 4, height = 4, dpi = 300)
 ```
 
 ## S2c - KM Survival Curve Gene dosage
@@ -1075,15 +1087,19 @@ s2c <- survfit2(Surv(time, event) ~ Genotype, data = surv_geno) %>%
   scale_color_manual(values = genotype_colors, labels = km_labels, name = NULL) +
   scale_x_continuous(limits = c(0, 30), breaks = seq(0, 30, by = 5)) +
   scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
-  annotate("text", x = 2, y = 0.97, label = p_lab, hjust = 0, size = 10 / .pt) +
+  annotate("text", x = 2, y = 0.99, label = p_lab, hjust = 0, vjust = 1,
+           size = 10 / .pt) +
   labs(x = "Days", y = "Cumulative incidence") +
   theme_paper() +
-    theme(legend.position = "inside", legend.position.inside = c(0.20, 0.8),
-        legend.text = element_text(hjust = 0))
-
+  theme(legend.position        = "inside",
+        legend.position.inside = c(0.02, 0.88),
+        legend.justification   = c(0, 1),        # anchor the box's top-left corner
+        legend.text            = element_text(hjust = 0),
+        legend.background      = element_rect(fill = alpha("white", 0.85), color = NA),
+        legend.key.size        = unit(0.45, "cm"))
 
 s2c
-ggsave(file.path(supp_dir, "S2c.png"), plot = s2c, width = 4, height = 4, dpi = 300)
+ggsave(file.path(supp_dir,"panels", "S2c.png"), plot = s2c, width = 4, height = 4, dpi = 300)
 ```
 
 #### Stats
@@ -1114,7 +1130,7 @@ s2d <- bar_dot_plot_pvalue(onset_geno, Day_of_Onset,
                     p_y     = 40)
 s2d
 
-ggsave(file.path(supp_dir, "S2d.png"), plot = s2d, width = 4, height = 4, dpi = 300)
+ggsave(file.path(supp_dir,"panels", "S2d.png"), plot = s2d, width = 4, height = 4, dpi = 300)
 ```
 ### S2e - Peak score
 ```{r s2e, fig.width=4, fig.height=4}
@@ -1126,7 +1142,7 @@ s2e <- bar_dot_plot_pvalue(animals_geno, Peak_score,
                            p_value = peak_geno$table$P,
                            p_y     = max(animals_geno$Peak_score) + 0.3)
 s2e
-ggsave(file.path(supp_dir, "S2e.png"), plot = s2e, width = 4, height = 4, dpi = 300)
+ggsave(file.path(supp_dir,"panels", "S2e.png"), plot = s2e, width = 4, height = 4, dpi = 300)
 ```
 
 ## Fig S2 Stat export
@@ -1139,7 +1155,7 @@ write.xlsx(
     PeakScore_MW = peak_geno$table,      # if you added S2e
     KM_LogRank  = km_geno_results
   ),
-  file.path(supp_dir, "S2_summary_stats.xlsx"),
+  file.path(supp_dir,"stats", "S2_summary_stats.xlsx"),
   overwrite = TRUE
 )
 ```
@@ -1150,8 +1166,8 @@ label_bars <- list(scale_x_discrete(labels = genotype_labels),
                    theme(axis.text.x = element_text(), legend.position = "none"))
 
 s2_grid <- (
-  (s2a + theme(legend.position = "inside", legend.position.inside = c(0.6, 0.9))) |
-  (s2b + legend_top)              # legend above panel B
+  (s2a) |
+  (s2b)              
 ) / (
   s2c | (s2e + label_bars)
 ) +
@@ -1159,7 +1175,7 @@ s2_grid <- (
   theme(plot.tag = element_text(size = 16, face = "bold"))
 
 s2_grid
-ggsave(file.path(supp_dir, "FigureS2.png"), plot = s2_grid, width = 10, height = 8, dpi = 300)
+ggsave(file.path(supp_dir, "figure", "FigureS2.png"), plot = s2_grid, width = 10, height = 8, dpi = 300)
 ```
 
 ## Figure 3 
@@ -1203,8 +1219,10 @@ long_prolif <- prolif_scores %>%
 ```{r}
 fig3a <- score_timecourse_plot_Fig3(score_summary(long_prolif), x_max = 20, x_step = 2)
 fig3a
-ggsave(file.path(main_dir, "Fig3a.png"), plot = fig3a, width = 7.2, height = 4, dpi = 300)
+ggsave(file.path(main_dir,"panels", "Fig3a.png"), plot = fig3a, width = 7.2, height = 4, dpi = 300)
 ```
+
+
 ```{r}
 fig3a_summary <- score_summary(long_prolif)   # mean, SEM and N per genotype per day
 
@@ -1225,11 +1243,11 @@ fig3a_n <- long_prolif %>%
             by = "Genotype")
 fig3a_n
 
-write.xlsx(
-  list(N_per_group = fig3a_n, Daily_mean_SEM = fig3a_summary),
-  file.path(main_dir, "Fig3a_stats.xlsx"),
-  overwrite = TRUE
-)
+#write.xlsx(
+ # list(N_per_group = fig3a_n, Daily_mean_SEM = fig3a_summary),
+ # file.path(main_dir,"stats", "Fig3a_stats.xlsx"),
+#  overwrite = TRUE
+#)
 ```
 
 ####  AUC Stats - Not in manuscript
@@ -1265,7 +1283,7 @@ fig3b <- bar_dot_plot(animals_prolif, AUC, auc_prolif_dunn$cld,
   coord_cartesian(ylim = c(0, y_max_3b), clip = "off")
 
 fig3b
-ggsave(file.path(main_dir, "Fig3b.png"), plot = fig3b, width = 5, height = 4, dpi = 300)
+ggsave(file.path(main_dir,"panels", "Fig3b.png"), plot = fig3b, width = 5, height = 4, dpi = 300)
 
 ```
 
@@ -1370,7 +1388,7 @@ fig3a <- ggplot(spl_plot, aes(x = Genotype, y = value, fill = treatment)) +
              position = position_jitter(width = 0.08, height = 0, seed = 1)) +
   geom_text(data = spl_letters,
             aes(x = x_pos, y = y_pos + 0.04 * y_top_spl, label = Letter),
-            inherit.aes = FALSE, vjust = 0, size = 6, fontface = "bold") +
+            inherit.aes = FALSE, vjust = 0, size = 5.5, fontface = "bold") +
   scale_fill_manual(values = c("media" = "#F4978E", "25ug/ml MOG" = "#40CFD3"),
                     labels = c("Media", "MOG (25 µg/ml)"), name = NULL) +
   scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
@@ -1381,7 +1399,7 @@ fig3a <- ggplot(spl_plot, aes(x = Genotype, y = value, fill = treatment)) +
   theme(legend.position = "inside", legend.position.inside = c(0.75, 0.8))
 
 fig3a
-ggsave(file.path(main_dir, "Fig3a.png"), plot = fig3a, width = 6, height = 5, dpi = 300)
+ggsave(file.path(main_dir, "panels", "Fig3a.png"), plot = fig3a, width = 6, height = 5, dpi = 300)
 ```
 
 #### Fig 3b - CNS Proliferation Stats
@@ -1473,7 +1491,7 @@ fig3b <- ggplot(cns_plot, aes(x = Genotype, y = value, fill = treatment)) +
              position = position_jitter(width = 0.08, height = 0, seed = 1)) +
   geom_text(data = cns_letters,
             aes(x = x_pos, y = y_pos + 0.04 * y_top_cns, label = Letter),
-            inherit.aes = FALSE, vjust = 0, size = 6, fontface = "bold") +
+            inherit.aes = FALSE, vjust = 0, size = 5.5, fontface = "bold") +
   scale_fill_manual(values = c("media" = "#F4978E", "25ug/ml MOG" = "#40CFD3"),
                     labels = c("Media", "MOG (25 µg/ml)"), name = NULL) +
   scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
@@ -1484,7 +1502,7 @@ fig3b <- ggplot(cns_plot, aes(x = Genotype, y = value, fill = treatment)) +
   theme(legend.position = "inside", legend.position.inside = c(0.75, 0.8))
 
 fig3b
-ggsave(file.path(main_dir, "Fig3b.png"), plot = fig3b, width = 6, height = 5, dpi = 300)
+ggsave(file.path(main_dir, "panels", "Fig3b.png"), plot = fig3b, width = 6, height = 5, dpi = 300)
 ```
 
 ## Combination figure
@@ -1494,20 +1512,22 @@ stays on `fig3b` with `+` — putting it on the assembly with `&` would restore 
 legend in panel A as well.
 
 ```{r fig3-combine}
+
 fig3_grid <- (
   (fig3a + theme(legend.position = "none")) |
   (fig3b + theme(legend.position        = "inside",
                  legend.position.inside = c(0.75, 0.8),
                  legend.title           = element_blank(),
                  legend.background      = element_rect(fill = "white", color = NA),
-                 legend.key.size        = unit(0.5, "cm")))
+                 legend.key.size        = unit(0.75, "cm")))
 ) +
   plot_annotation(tag_levels = "A", tag_suffix = ".") &
-  theme(plot.tag = element_text(size = 16, face = "bold"))
+  theme(plot.tag    = element_text(size = 14, face = "bold"),
+        axis.text.x = element_text(angle = 25, hjust = 1, vjust = 1, size = 12))
 
 fig3_grid
-ggsave(file.path(main_dir, "Figure3.png"), plot = fig3_grid,
-       width = 11, height = 6, dpi = 300)
+ggsave(file.path(main_dir, "figure", "Figure3.png"), plot = fig3_grid,
+       width = 13, height = 6, dpi = 300)
 ```
 
 ### Figure 3 — export combined proliferation statistics
@@ -1591,8 +1611,8 @@ one_tissue <- function(wells, mog_fit, full_fit, cld, tissue) {
 ```
 
 ```{r fig3-export-stats-write}
-spl_tables <- one_tissue(spl_wells, fit_mog_w,     fit_spl_w, cld_spl, "Spleen")
-cns_tables <- one_tissue(cns_wells, fit_mog_cns_w, fit_cns_w, cld_cns, "CNS")
+spl_tables <- one_tissue(spl_wells, fit_mog_spl, fit_spl_full, cld_spl, "Spleen")
+cns_tables <- one_tissue(cns_wells, fit_mog_cns, fit_cns_full, cld_cns, "CNS")
 
 # Sheet names: panel letter + tissue + content, kept under Excel's 31-char limit
 sheets <- c(
@@ -1601,7 +1621,7 @@ sheets <- c(
 )
 stopifnot(all(nchar(names(sheets)) <= 31))
 
-write.xlsx(sheets, file = file.path(main_dir, "Figure3_stats.xlsx"),
+write.xlsx(sheets, file = file.path(main_dir,"stats", "Figure3_stats.xlsx"),
            overwrite = TRUE, asTable = FALSE)
 
 # Quick console check that both models behaved
@@ -1622,66 +1642,66 @@ DC_summary
 DConsetday <- DCpeakday <- DC_auc_individual <- DC_animals
 ```
 
-## Figure 4 
-```{r}
+## Figure 4
+
+```{r fig4-stats}
 count(DC_animals, Genotype)   # animals per genotype in cohort 17
 
 # Dunn for 3+ genotypes, exact Mann-Whitney for 2
 compare_groups <- function(y, g) {
   if (nlevels(droplevels(factor(g))) > 2) dunn_cld(y, g) else wilcox_cld(y, g)
 }
-n_geno <- nlevels(droplevels(DC_animals$Genotype))
 
-# ---------- Stats (unchanged) ----------
 fig4_auc_stats  <- compare_groups(DC_animals$AUC,        DC_animals$Genotype)
 fig4_peak_stats <- compare_groups(DC_animals$Peak_score, DC_animals$Genotype)
 
-fig4_km_data    <- DC_animals %>%
+fig4_km_data <- DC_animals %>%
   transmute(AnimalID, Genotype, Cohort, time = Day_of_Onset, event = as.integer(ifOnset))
 fig4_km_results <- km_pairwise(fig4_km_data)
-fig4_km         <- km_labeled_plot(fig4_km_data, fig4_km_results)   # used for the incidence labels
+fig4_km         <- km_labeled_plot(fig4_km_data, fig4_km_results)
 
-# ---------- A: clinical scores, no legend (shared legend sits above panel C) ----------
-fig4_scores_panel <- score_timecourse_plot(DC_sum_df) +
-  theme(legend.position = "none")
+fig4_km$inc     # check the curve-end labels: "100% (3/3) a", etc.
+```
 
-# ---------- B: AUC, one-column legend centered at the top ----------
+```{r fig4-panels}
+# Shared legend styling for panels A and B
+legend_top <- theme(legend.position  = "top",
+                    legend.direction = "horizontal",
+                    legend.title     = element_blank(),
+                    legend.text      = element_text(size = 14),
+                    legend.key.size  = unit(0.5, "cm"),
+                    legend.margin    = margin(t = 0, b = 0))
+
+# A: clinical scores. Its legend also serves panel C, which shares genotype_colors.
+fig4_scores_panel <- score_timecourse_plot(DC_sum_df) + legend_top
+
+# B: AUC
 fig4_auc_panel <- bar_dot_plot(DC_animals, AUC, fig4_auc_stats$cld,
                                y_label = "AUC", y_max = 1.6 * max(DC_animals$AUC)) +
-  theme(legend.position = "inside", legend.position.inside = c(0.5, 0.98),
-        legend.justification = c(0.5, 1), legend.title = element_blank(),
-        legend.text = element_text(size = 11), legend.key.size = unit(0.5, "cm"),
-        legend.background = element_blank()) +
-  guides(fill = guide_legend(ncol = 1))
+  legend_top
 
-# ---------- C: KM curves, shared legend on top: genotype + incidence (d/n) + letter ----------
-fig4_km_panel <- survfit2(Surv(time, event) ~ Genotype, data = fig4_km_data) %>%
-  ggsurvfit(type = "risk", linewidth = 1) +
-  scale_color_manual(values = genotype_colors, labels = km_labels, name = NULL) +
-  scale_x_continuous(limits = c(0, 56), breaks = seq(0, 50, by = 10)) +
-  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
-  labs(x = "Days", y = "Cumulative incidence") +
-  theme_paper() +
-  theme(legend.position      = "top",
-        legend.direction     = "vertical",
-        legend.justification = "left",
-        legend.text          = element_text(size = 11, hjust = 0),
-        legend.key.width     = unit(1, "cm"))
+# C: KM curves only. km_labeled_plot() returns curves + its own legend panel;
+# [[1]] takes the curves, keeping the end labels and dropping the legend.
+fig4_km_panel <- fig4_km$plot[[1]]
 
-# ---------- D: peak score ----------
+# D: peak score. y_max above 5 so the WT letter is not clipped at the WT maximum.
 fig4_peak_panel <- bar_dot_plot(DC_animals, Peak_score, fig4_peak_stats$cld,
-                                y_label = "Peak disease score", y_max = 5) +
+                                "Peak disease score", y_max = 5.6, y_breaks = 0:5) +
   theme(legend.position = "none")
+```
 
-# ---------- Figure 4: A scores, B AUC, C KM, D peak score ----------
+```{r fig4-combine}
 fig4_grid <- (fig4_scores_panel | fig4_auc_panel) /
              (fig4_km_panel     | fig4_peak_panel) +
   plot_annotation(tag_levels = "A", tag_suffix = ".") &
   theme(plot.tag = element_text(size = 20, face = "bold"))
 
 fig4_grid
-ggsave(file.path(main_dir, "Figure4.png"), plot = fig4_grid, width = 14, height = 10, dpi = 300)
-``` 
+
+dir.create(file.path(main_dir, "figures"), recursive = TRUE, showWarnings = FALSE)
+ggsave(file.path(main_dir, "figures", "Figure4.png"), plot = fig4_grid,
+       width = 14, height = 10, dpi = 300)
+```
 
 #### Fig 4 - Stats 
 ```{r}
@@ -1699,7 +1719,7 @@ if (n_geno > 2) {
     Peak_score = kw_row(kruskal.test(Peak_score ~ Genotype, data = DC_animals))),
     names_to = "Outcome")
 }
-write.xlsx(fig4_stats, file.path(main_dir, "Figure4_stats.xlsx"), overwrite = TRUE)
+write.xlsx(fig4_stats, file.path(main_dir, "stats", "Figure4_stats.xlsx"), overwrite = TRUE)
 
 ```
 
