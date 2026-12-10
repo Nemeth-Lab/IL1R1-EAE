@@ -1,0 +1,504 @@
+%% 
+%% Copyright 2007-2025 Elsevier Ltd
+%% 
+%% This file is part of the 'Elsarticle Bundle'.
+%% ---------------------------------------------
+%% 
+%% It may be distributed under the conditions of the LaTeX Project Public
+%% License, either version 1.3 of this license or (at your option) any
+%% later version.  The latest version of this license is in
+%%    http://www.latex-project.org/lppl.txt
+%% and version 1.3 or later is part of all distributions of LaTeX
+%% version 1999/12/01 or later.
+%% 
+%% The list of all files belonging to the 'Elsarticle Bundle' is
+%% given in the file `manifest.txt'.
+%% 
+%% Template article for Elsevier's document class `elsarticle'
+%% with harvard style bibliographic references
+
+%\documentclass[preprint,12pt, times]{elsarticle}
+\documentclass[preprint,12pt]{elsarticle}
+\usepackage[utf8]{inputenc}
+
+%%\input{2 - abbreviations}
+\newcommand{\resubmission}{\textcolor{blue}{\textit{[FOR RESUBMISSION ONLY]}}}
+\newcommand{\renewal}{\textcolor{red}{\textit{[FOR RENEWAL ONLY]}}}
+\newcommand{\Ib}{IL-1\textbeta}
+\newcommand{\Ia}{IL-1\textalpha}
+
+
+%%injection types 
+\newcommand{\ip}{i.p.}
+\newcommand{\icv}{i.c.v.}
+\newcommand{\scu}{s.c.}
+%%Animal Lines Used 
+\newcommand{\Tie}{\textit{Tie2-Cre-Il1r1}\textsuperscript{r/r}}
+\newcommand{\Tieflox}{\textit{Tie2-Cre-Il1r1}\textsuperscript{f/f}}
+\newcommand{\GR}{\textit{Il1r1}\textsuperscript{GR/GR}}
+\newcommand{\Grr}{\textit{Il1r1}\textsuperscript{GR/r}}
+\newcommand{\rr}{\textit{Il1r1}\textsuperscript{r/r}}
+\newcommand{\Sloco}{\textit{Slco1c1-iCreER-Il1r1}\textsuperscript{r/r}}
+\newcommand{\Vglut}{\textit{Vglut2-Cre-Il1r1}\textsuperscript{r/r}}
+\newcommand{\Lysm}{\textit{Lysm-Cre-Il1r1}\textsuperscript{r/r}}
+\newcommand{\CxC}{\textit{Cx3Cr1-Cre-Il1r1}\textsuperscript{r/r}}
+%\newcommand{\Vglut}{\textit{Vglut2-Cre-Il1r1}\textsuperscript{r/r}}
+\newcommand{\Cd}{\textit{CD4-Cre-Il1r1}\textsuperscript{r/r}}
+\newcommand{\Camk}{\textit{Camk2a-Cre-Il1r1}\textsuperscript{r/r}}
+\newcommand{\double}{\textit{CD4-Cre:Slco1c1-iCreER-Il1r1}\textsuperscript{r/r}}
+%Metric 
+\newcommand{\um}{\textmu m}
+\newcommand{\uL}{\textmu L}
+\makeatletter
+\renewcommand\@fnsymbol[1]{%
+  \ifcase#1\or \textdagger\or \ddagger\or \S\or \P\or \textparagraph\or \|\or **\or \dagger\dagger\or \ddagger\ddagger\else\@ctrerr\fi}
+\makeatother
+
+
+% Load the setspace package
+\usepackage{setspace}
+%% Use the option review to obtain double line spacing
+%\documentclass[preprint,review,12pt]{elsarticle}
+
+%% Use the options 1p,twocolumn; 3p; 3p,twocolumn; 5p; or 5p,twocolumn
+%% for a journal layout:
+%%\documentclass[final,1p,times]{elsarticle}
+%% \documentclass[final,1p,times,twocolumn]{elsarticle}
+%%\documentclass[final,3p,times]{elsarticle}
+%% \documentclass[final,3p,times,twocolumn]{elsarticle}
+%% \documentclass[final,5p,times]{elsarticle}
+%%\documentclass[final,5p,times,twocolumn]{elsarticle}
+\usepackage{textgreek}  % greek letters in the text, no need to use equations
+%% For including figures, graphicx.sty has been loaded in
+%% elsarticle.cls. If you prefer to use the old commands
+%% please give \usepackage{epsfig}
+
+%% The amssymb package provides various useful mathematical symbols
+\usepackage{amssymb}
+%% The amsmath package provides various useful equation environments.
+\usepackage{amsmath}
+%% The amsthm package provides extended theorem environments
+%% \usepackage{amsthm}
+\usepackage{xcolor} %can change text color
+\usepackage{booktabs}
+\usepackage{graphicx} % For resizing tables
+\usepackage{multirow}  % For merging rows
+\usepackage{lscape}
+\usepackage{array}
+
+%TRACK CHANGES 
+
+\usepackage[normalem]{ulem}  % normalem keeps \emph unchanged
+\usepackage{xcolor}
+\usepackage[normalem]{ulem}
+
+\newif\ifshowchanges
+%\showchangestrue  %or 
+\showchangesfalse
+
+\newcommand{\chg}[2]{%
+  \ifshowchanges
+    \textcolor{red}{#1}\,\textcolor{green}{\sout{#2}}%
+  \else
+    #1%
+  \fi
+}
+
+\newcommand{\add}[1]{\chg{#1}{}}
+\newcommand{\del}[1]{%
+  \ifshowchanges
+    \textcolor{blue}{\sout{#1}}%
+  \fi
+}
+
+%% The lineno packages adds line numbers. Start line numbering with
+%% \begin{linenumbers}, end it with \end{linenumbers}. Or switch it on
+%% for the whole article with \linenumbers.
+\usepackage{lineno}
+\doublespacing
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[font={tiny}]{caption}
+\usepackage{lipsum}
+\journal{Brain Behavior and Immunity  -  Health}
+
+\begin{document}
+
+\begin{frontmatter}
+
+%% Title, authors and addresses
+
+%% use the tnoteref command within \title for footnotes;
+%% use the tnotetext command for theassociated footnote;
+%% use the fnref command within \author or \affiliation for footnotes;
+%% use the fntext command for theassociated footnote;
+%% use the corref command within \author for corresponding author footnotes;
+%% use the cortext command for theassociated footnote;
+%% use the ead command for the email address,
+%% and the form \ead[url] for the home page:
+%% \title{Title\tnoteref{label1}}
+%% \tnotetext[label1]{}
+%% \author{Name\corref{cor1}\fnref{label2}}
+%% \ead{email address}
+%% \ead[url]{home page}
+%% \fntext[label2]{}
+%% \cortext[cor1]{}
+%% \affiliation{organization={},
+%%             addressline={},
+%%             city={},
+%%             postcode={},
+%%             state={},
+%%             country={}}
+%% \fntext[label3]{}
+
+\title{Combination of multiple cell type-specific IL-1R1 signaling contributes to the induction of EAE} %% Article title
+ 
+%% use optional labels to link authors explicitly to addresses:
+%% \author[label1,label2]{}
+%%\affiliation[label1]{organization={},
+%%             addressline={},
+%%             city={},
+%%             postcode={},
+%%             state={},
+%%             country={}}
+%%
+%% \affiliation[label2]{organization={},
+%%             addressline={},
+%%             city={},
+%%             postcode={},
+%%             state={},
+%%             country={}}
+
+%% Author name
+%% Author name
+\author[1]{Daniel P. Nemeth\fnref{cofirst}} %% Author name
+\author[1]{Xiaoyu Liu\fnref{cofirst}}
+\author[5]{Stephanie A. Amici}
+\author[5] {Lindsay Webb}
+\author[1]{Lillian Onwuha-Ekpete}
+\author[3]{Marianne C. Monet}
+\author[8]{Heather Butler}
+\author[4] {Samantha McGovern}
+\author[1]{Abigail Wendland}
+\author[7,9]{Gregg B. Fields}
+\author [5] {Mireia Guerau-de-Arellano}
+\author [1,2]{Ning Quan\corref{cor1}}
+
+%% Corresponding author
+\cortext[cor1]{Corresponding author}
+\fntext[cofirst]{These authors contributed equally to this work.}
+
+%% Author affiliation
+\affiliation[1]{organization={Department of Biomedical Science, Charles E. Schmidt College of Medicine, Florida Atlantic University},%Department and Organization
+            addressline={5353 Parkside Drive}, 
+            city={Jupiter},
+            postcode={33458}, 
+            state={FL},
+            country={USA}}
+\affiliation[2]{organization={Stiles-Nicholson Brain Institute, Florida Atlantic University},%Department and Organization
+            addressline={5353 Parkside Drive}, 
+            city={Jupiter},
+            postcode={33458}, 
+            state={FL},
+            country={USA}}
+\affiliation[3]{organization={The International Max Planck Research School (IMPRS) for Synapses and Circuits, Max Planck Florida Institute for Neuroscience},%Department and Organization
+            city={Jupiter},
+            postcode={33458}, 
+            state={FL},
+            country={USA}}                 
+\affiliation[4]{organization={Wilkes Honors College, Florida Atlantic University},%Department and Organization
+            city={Jupiter},
+            postcode={33458}, 
+            state={FL},
+            country={USA}}
+
+\affiliation[5]{organization={Institute for Behavioral Medicine Research, The Ohio State University},%Department and Organization
+            city={Columbus},
+            postcode={43210}, 
+            state={OH},
+            country={USA}}
+
+\affiliation[6]{organization={Institute for Behavioral Medicine Research, The Ohio State University},%Department and Organization
+            city={Columbus},
+            postcode={43210}, 
+            state={OH},
+            country={USA}}
+
+\affiliation[7]{organization={Department of Chemistry and Biochemistry, Florida Atlantic University},%Department and Organization
+            city={Jupiter},
+            postcode={33458}, 
+            state={FL},
+            country={USA}}
+
+%\affiliation[8]{organization={Department of Chemistry \& Biochemistry, Florida Atlantic University},%Department and Organization
+          %  city={Jupiter},
+           % postcode={33458}, 
+          %  state={FL},
+          %  country={USA}}
+
+\affiliation[9]{organization={Department of Chemistry, Herbert Wertheim UF Scripps Institute for Biomedical Innovation \& Technology},%Department and Organization
+            city={Jupiter},
+            postcode={33458}, 
+            state={FL},
+            country={USA}}
+            
+%\renewcommand{\theaffn}{\arabic{affn}} %%Uncomment for numercial affiliations
+
+%% Abstract
+\begin{abstract}
+%\begin{linenumbers}
+\textbf{Background:} Multiple Sclerosis (MS) is an autoimmune disease in which autoreactive immune cells drive aberrant neuroinflammatory processes, invade the brain, and destroy myelinated neurons, leading to muscle weakness, movement impairment, and ultimately progresses to severe cognitive impairment and death. Experimental Autoimmune Encephalomyelitis (EAE) serves as an animal model for MS. Interleukin-1 (IL-1) signaling through its cognate receptor, Interleukin-1 Receptor Type 1 (IL-1R1), is required for EAE pathogenesis. Requirement of IL-1R1 signaling through individual cell types, such as T cells and endothelial cells, has been implicated in the pathogenesis of EAE; yet no study has shown whether they are sufficient to induce EAE pathology and whether other cell type specific IL-1R1s are \chg{sufficient to induce disease}{also required}. 
+
+\textbf{Methods:} IL-1R1-deficient mice (\rr) were bred with cell type-specific Cre driver lines to selectively restore IL-1R1 to both CD4$^+$ and CD8$^+$ conventional T cells (\Cd), endothelial cells and hematopoietic cells (\Tie), neurons (\Vglut, \Camk), peripheral myeloid cells (\Lysm), and a combination of both conventional T cells and endothelial cells (\double). IL-1R1  expression was also conditionally deleted under the \textit{Tie2} promoter in the \Tieflox{} mice. EAE was induced via subcutaneous immunization of CFA/MOG emulsion followed by intraperitoneal injections of pertussis toxin. Clinical scores were observed for 55 days. Clinical score data were analyzed by onset day, peak score, and area under the curve (AUC). MOG-induced cell proliferation assays were conducted on isolated brain cells and peripheral splenocytes from WT, \rr{}, \Tie{}, and \Cd{} on day 20 following immunization. 
+
+\textbf{Results:} Across 55 days following EAE induction, WT mice exhibited increases in EAE clinical scores while \rr mice did not. Restoration of IL-1R1 to endothelial and hematopoietic cells (\Tie) allowed for a partial recovery of disease severity whereas no disease was induced in the \Tieflox mice. When IL-1R1 was selectively restored in myeloid cells (\Lysm, \CxC), neurons (\Camk, \Vglut), only \add{CNS} endothelial cells (\Sloco), or on conventional T cells (\Cd), EAE was not observed.  Dual restoration of IL-1R1 to T cell populations and \add{CNS} endothelial cells with \double~ mice resulted in a delayed, yet severe, EAE progression.  Proliferation assays revealed MOG-specific T cells were robustly generated in the spleen of WT, \Tie{}, and \Cd{} mice with an attenuated response in \rr{} mice. In the CNS, MOG-induced proliferation was observed in \GR{} and \Tie{}, but not \Cd{} or \rr{} mice. 
+
+\textbf{Conclusions:} Here we find that IL-1R1 is necessary for EAE induction and further isolated the independent responses of leukocytes, T cells, and endothelial cells during EAE. T cell IL-1R1 signaling is \chg{sufficient}{necessary} for the robust generation of autoreactive T cells yet this alone does not elicit EAE nor results in MOG-specific cells in the CNS. Endothelial or T Cell IL-1R1 alone does not induce EAE, whereas the combinatorial action of endothelial and hematopoietic cell IL-1R1 drives EAE pathogenesis. Further, combined endothelial and T Cell IL-1R1 signaling is necessary \add{and sufficient} for EAE induction and progression, while  myeloid IL-1R1 is not \chg{sufficient}{required}. T cell IL-1R1 expression is \chg{sufficient}{required} for splenocyte autoimmunity but not EAE induction suggesting a synergism between multiple IL-1R1 expressing cell types, such as T Cells and endothelial cells.  
+
+
+%\end{linenumbers}
+\end{abstract}
+
+%%Graphical abstract
+%\begin{graphicalabstract}
+%\includegraphics{grabs}
+%\end{graphicalabstract}
+
+%%Research highlights
+%\begin{highlights}
+%\item IL-1R1 signaling is required for EAE pathology.
+%\item T cell IL-1R1 signaling is required for MOG-reactivity in the periphery but does not lead to EAE pathology.
+%\item Selective restoration of IL-1R1 to brain endothelial cells is not sufficient to induce EAE pathology. 
+%\item Selective restoration of IL-1R1 to both brain endothelial cells and CD4\textsuperscript{+} T-cells induces delayed EAE pathology.  
+ 
+
+%\end{highlights}
+
+%% Keywords
+\begin{keyword}
+%% keywords here, in the form: keyword \sep keyword
+multiple sclerosis \sep T-Cell \sep cell-type \sep Treg 
+
+%% PACS codes here, in the form: \PACS code \sep code
+
+%% MSC codes here, in the form: \MSC code \sep code
+%% or \MSC[2008] code \sep code (2000 is the default)
+
+\end{keyword}
+
+\end{frontmatter}
+
+%% Add \usepackage{lineno} before \begin{document} and uncomment 
+%% following line to enable line numbers
+%% \linenumbers
+
+%% main text
+%%
+
+%% Use \section commands to start a section
+\section{Introduction}
+%\label{sec3}
+%% Labels are used to cross-reference an item using \ref command.
+%Section text. See Subsection \ref{subsec1}.
+
+Multiple sclerosis is a chronic, demyelinating, and neuroinflammatory disease. It is the most common non-traumatic neurological disease in young adults, affecting 1 million people in the US alone \cite{turalde_memantine_2020}. Although the underlying mechanism that causes MS remains unknown, it is believed that demyelination caused by autoimmune activities in the CNS significantly contributes to the pathogenesis of this disease. Experimental autoimmune encephalomyelitis (EAE), which uses epitopes from the myelin sheath to drive autoimmune activity, has been the primary animal model of MS. Research using EAE has provided a critical understanding for the pathogenic mechanisms underlying MS. The EAE model has also been important for discovering treatment targets and evaluating drug efficacies for MS.
+
+IL-1 is a master pro-inflammatory cytokine. IL-1 signaling is known to stimulate numerous innate immune activities including activation of macrophages and neutrophils, initiation of leukocyte infiltration to inflamed tissues, and induction of the expression of chemokines and adhesion molecules \cite{dinarello_overview_2018}. IL-1 is also critical in adaptive immune processes including antigen presentation, T cell proliferation, and T cell differentiation. Therefore, IL-1 could exert a multifaceted influence on MS. \Ib~is present in MS lesions, and families that have high \Ib/IL-1Ra ratios are at 2.2-fold increased risk of developing relapse-onset MS \cite{de_jong_production_2002}. Case reports suggest the use of IL-1 receptor antagonist (IL-1ra) can be effective for the treatment of MS in certain patients. An ongoing clinical trial is testing the efficacy of Anakinra (an IL-1ra) for reducing white matter damage in MS. However, Anakinra has a short half-life and might cause untoward immunosuppression and consequent susceptibility to infection when overused \cite{bettiol_unveiling_2019}. In EAE studies, global genetic deletion of \Ib~or IL-1R1 (the sole signaling receptor for IL-1) has been shown to block the induction of EAE, indicating \Ib/IL-1R1 signaling is required for the pathogenesis of EAE\cite{lin_il-1-induced_2016, martin_t_2016, mufazalov_il-1_2017, pare_il-1_2018, schiffenbauer_induction_2000, sutton_crucial_2006}. Previous mouse studies suggest IL-1 signaling in T cells is important for auto-antigen induced T cell pathogenicity \cite{mufazalov_il-1_2017, sutton_interleukin-1_2009} involving the expansion of Th1 and Th17 cells \cite{sutton_crucial_2006}. In addition, endothelial IL-1R1 has been implicated in the extravasation of auto-reactive immune cells across the blood-brain barrier (BBB) in EAE \cite{pare_il-1_2018, li_endothelial_2011, levesque_myeloid_2016}. 
+
+What has yet to be determined is whether T cell or endothelial cell IL-1R1 signaling alone is sufficient to produce EAE pathology. We recently created a novel genetic mouse model in which IL-1R1 gene expression is disrupted by an intronic insertion of a loxP flanked disruptive sequence that can be deleted by Cre recombinase, resulting in restored IL-1R1 gene expression, in specific cell types, under its endogenous promoter (\rr, called “restore mice”). A second mutation was introduced to allow tracking of the restored IL-1R1 expression by fluorescence \cite{liu_interleukin_2015}. Using these mouse models, we have been able to identify IL-1R1 in a variety cell types and investigated the role of IL-1R1 in specific cell types \cite{liu_cell-type-specific_2019}. In this study, we used cell type-specific "restore mice" lines, to restrict IL-1R1 to various cell types, including endothelial cells, myeloid cells, neurons, T cells, and combination of T cell and endothelial cells. Our data suggests suggest neither T cell IL-1R1 or endothelial IL-1R1 alone is sufficient to mediate EAE, but the presence of IL-1R1 on both cell types are \chg{sufficient}{required} for EAE induction, albeit with delayed onset.
+
+
+\section{Materials and Methods}
+
+\sloppy \subsection{Animal Usage} Eight to twelve week old female mice were used for all experiments. WT mice were purchased from Charles Rivers or The Jackson Laboratory. All other mice were bred in-house. IL-1R1-deficient (\rr) and global restoration (\GR) mice were previously generated by our lab\cite{liu_interleukin_2015}. Single generation of crossing \GR~ to \rr~mice resulted in \Grr~mice in which only one allele of functional \textit{Il1r1} is present, representing a model for the analysis of gene-dosage response. cell type-specific restoration of IL-1R1 was accomplished by crossing \rr~mice, as previously described, with mice expressing Cre recombinase under cell type-specific promoters \cite{liu_cell-type-specific_2019}. To target different cell populations, we used the following Cre lines: Tie2-Cre (B6.Cg-Tg(Tek-cre)12Flv/J, RRID: IMSR JAX:004128) for endothelial and hematopoietic cells, Lysm-Cre (B6N.129P2(B6)-Lyz2tm1(cre)Ifo/J, RRID: IMSRJAX: 018956) for bone marrow-derived myeloid cells, Cx3Cr1-Cre (Tg(Cx3cr1-cre)MW126Gsat/Mmucd,  RRID: MMRRC 036395-UCD) for monocyte/macrophage lineages, CamKII-Cre (B6.Cg-Tg(Camk2a-cre)T29-1Stl/J, RRID:IMSR JAX:005359) for neurons, CD4-Cre (Tg(Cd4-cre)1Cwi/BfluJ, RRID:IMSR JAX 017336) for conventional T cells (CD4$^+$ and CD8$^+$, as previously reported \cite{lee_critical_2001}), and \textit{Slco1c1-CreERT2} (B6.Cg-Tg(Slco1c1-icre/ERT2)1Mash/J, RRID:IMSR JAX:040078) for a tamoxifen-inducible restoration of IL-1R1 on endothelial cells.  
+
+For conditional deletion of IL-1R1 from endothelial cells and hematopoietic cells, Tie2-Cre animals were crossed with \textit{Il1r1}$^{loxP/loxP}$ mice (B6.129(Cg)-Il1r1tm1.1Rbl/J, RRID:IMSR JAX:028398) to generate \Tieflox{} lines.
+
+For inducible Cre lines such as, \textit{Slco1c1-CreERT2}, tamoxifen (Sigma Aldrich, T2859) was prepared at a concentration of 20mg/mL in sterile corn oil and dissolved at 37°C for 8-12 hours. Tamoxifen (75mg/kg) was injected intraperitoneally (\ip) once a day for 5 days and EAE induction occurred 2 weeks following final injection. Mice were housed under standard 12 hour light/dark cycle conditions in rooms with controlled temperature and humidity. They were given standard rodent chow and sterilized tap water \textit{ad libitum}. Genotyping was completed by Transnetyx. All experiments were approved by the Florida Atlantic University Institutional Animal Care and Use Committee (IACUC).  
+
+\subsection{EAE model} Active induction of EAE was performed as previously described \cite{terrazas_helminth-induced_2017}. In brief, 8-11wk old female mice were anesthesized with 5\% isoflurane and immunized subcutaneously (\scu) with a 1:1 emulsion of complete Freund's adjuvant (CFA, Difco Cat\# 231131 or Sigma Cat\# F5881) and MOG$\textsubscript{35-55}$ peptide (CS Bio Cat\# CS0681). Intraperitoneal (\ip) injections of pertussis toxin (List Biologicals, Product\# 181, 200ng in PBS) were administered at the time of CFA/MOG immunization and 24hr following. Mice were monitored and scored daily by a blinded trained experimenter for 55 days after immunization using the Hooke Laboratories scoring guide: 0, no clinical disease; 1, limp tail; 2, moderate hind limb weakness; 3, complete hind limb paralysis; 4, quadriplegia or premoribund state; 5, death due to EAE. Half scores (0.5) were given in cases when the clinical phenotype lies between two defined scores. \chg{Five outcome measures were derived from each animal's daily score record across the 55 d scoring period. \textit{Disease onset} was defined as the first day on which an animal recorded a clinical score $\geq$ 1. Animals that never reached this threshold were classified as not having developed disease and were censored at their last scored day rather than being assigned an onset value; onset is therefore reported only for affected animals and is analyzed jointly with disease incidence by Kaplan--Meier estimation (see Statistical Analysis). \textit{Disease incidence} was defined as the proportion of animals within a genotype reaching a score $\geq$ 1 at any point during the scoring period. \textit{Peak disease score} was defined as the maximum clinical score recorded for an animal across the scoring period and was calculated for all animals; animals that never reached threshold contribute their observed maximum, which is by definition below 1. \textit{Day of peak disease score} was defined as the first day on which an animal attained its own maximum score and was calculated only for animals that developed disease, as the measure is undefined in the absence of disease; unaffected animals were excluded from this measure rather than being assigned the final day of the experiment. \textit{Cumulative disease burden} was quantified as the area under the daily clinical score curve (AUC) over the full scoring period using the linear trapezoidal rule ("MESS" package) and was calculated for all animals.}{Clinical scores across 55d were analyzed as Area under the Curve (AUC), day of disease onset (first day where score >1), disease incidence, peak disease score, and day of peak disease score.}
+
+\subsection{Cell proliferation assay} MOG-induced cell proliferation was conducted as previously described \cite{terrazas_helminth-induced_2017}. \chg{Eighteen (18)}{Twenty (20)} days following immunization, mice were euthanized and their spleens and brains were collected. A single cell suspension was created by extruding tissue through a 70 \um~cell strainer. CNS tissue was sorted using Percoll gradients as previously described \cite{pino_isolation_2011}. \add{Because the yield of mononuclear cells recovered from the CNS is substantially lower than that from spleen, CNS preparations from two or more mice of the same genotype were pooled when required to reach the cell density needed for plating. Replicates therefore represent independent culture preparations rather than individual animals, and the number of replicates differs between the spleen and CNS datasets for a given genotype.} Cells were plated with \add{25$\mu$g/mL} MOG and after 48hr, the cells were pulsed with \textsuperscript{3}H-thymidine 72hr following plating, cell proliferation was evaluated by measuring \textsuperscript{3}H-thymidine incorporation represented as a stimulation index calculated as each sample's CPM divided by the mean CPM of media-treated (unstimulated) samples of the same genotype.
+
+\subsection{Statistical Analysis}  All data are expressed as treatment mean $\pm$ standard error of the mean. Compact letter display (CLD) notation is used to denote statistically significant differences between groups ($\alpha$ = 0.05). Groups sharing the same letter are not significantly different from one another, while groups bearing different letters are significantly different. \add{Letters were derived from the adjusted pairwise $p$-values of the corresponding test. For Figures~\ref{fig:Fig1} and \ref{fig:Fig2}, all pairwise comparisons were drawn from a single omnibus analysis containing all eleven genotypes (Fig.~\ref{fig:FigS1}, Supplementary Table 1), and letters were then re-derived over only the genotypes displayed in each figure, so that the correction for multiple comparisons does not depend on which genotypes are plotted.} \add{Cumulative disease burden was quantified as the area under the daily clinical score curve (AUC) using the linear trapezoidal rule ("MESS" package).} Direct comparisons of non-normal data \add{(AUC and peak disease score) }were analyzed using the Kruskal-Wallis rank sum test with alpha set to p < 0.05 as the criterion for the rejection of the null hypothesis. Following statistically significant Kruskal-Wallis test, \textit{post hoc} pairwise comparisons were performed using Dunn's test \add{("dunn.test" package) }with Bonferroni or Benjamini-Hochberg correction. \add{Comparisons between two genotypes were made using exact Mann--Whitney (Wilcoxon rank-sum) tests ("coin" package).} \chg{Disease onset and incidence were analyzed jointly as time-to-event data. Animals reaching a clinical score $\geq$ 1 were treated as events, and animals that never reached this threshold were censored at their last scored day. Cumulative disease incidence was estimated by the Kaplan--Meier method and genotypes were compared pairwise using exact log-rank tests ("coin" package) and Benjamini--Hochberg correction applied across all pairs. Pairs in which neither genotype had any events are not estimable and were treated as not different. }{Analysis of disease incidence as a percentage was conducted using Firth's bias-reduced logistic regression, using the "logistf" package, since regular logistic regressions cannot estimate coefficients when groups have 0$\%$ or 100$\%$ incidence as observed in our data.} \chg{T cell proliferation was expressed as a stimulation index (SI) relative to the mean of the paired media-treated wells of the same genotype, and $\log_{2}$-transformed prior to analysis. Because each animal contributed multiple culture wells, proliferation data were analyzed at the well level using linear mixed-effects models with a random intercept for animal ("lme4" and "lmerTest" packages), so that wells were treated as nested within animals rather than as independent observations; denominator degrees of freedom were obtained by Satterthwaite approximation. Differences between genotypes in the MOG response were tested in a model of the form $\log_{2}$(SI) $\sim$ genotype + (1 $|$ animal) fitted to MOG-stimulated wells, followed by Bonferroni-corrected pairwise contrasts ("emmeans" package). Responses to MOG within each genotype were tested in a model containing genotype, treatment and their interaction with a random intercept for animal, with Bonferroni-corrected contrasts between MOG-stimulated and media-treated wells of the same animals. Where CNS preparations were pooled across animals of the same genotype, the pool was treated as the unit of observation. Model assumptions were assessed by inspection of residual-versus-fitted and quantile-quantile plots, and all models were checked for singular fits.}{For conducting nonparametric analyses of variance on factorial models, data were analyzed with Aligned Ranks Transform test, using the "ARTool" package, and a Bonferroni post-hoc correction.}  All data were analyzed with R version 4.5.1.
+
+\subsection{Contact for reagents and data sharing}
+Further information and requests for resources and reagents should be directed to and will be fulfilled by the Lead Contact, Ning Quan (nquan@health.fau.edu). All raw data and analysis code can be found in a public repository deposited in Github (https://github.com/Nemeth-Lab/IL1R1-EAE/tree/main/DiseaseProg). 
+
+\section{Results}
+
+\subsection{Endothelial IL-1R1 signaling alone is not sufficient to induce EAE pathology.}
+
+In this study, we used various mouse lines in which IL-1R1 was eliminated  via a \textit{loxP}-flanked intronic disruption sequence between exon IX and X of the \textit{Il1r1} gene (\rr) and this disruption sequence can be removed via expression \chg{of the}{the of} Cre recombinase. As such, IL-1R1 can be genetically restored using cell type-specific Cre promoters to permit endogenous expression of IL-1R1. Previous studies have indicated the importance of endothelial IL-1R1 as knockdown of endothelial IL-1R1 \cite{li_endothelial_2011} reduces EAE pathology and endothelial IL-1R1 predicts the site of leukocyte recruitment, essential for EAE \chg{pathogenesis}{pathology} \cite{levesque_myeloid_2016}. Thus, we hypothesized that endothelial IL-1R1 alone would be sufficient for EAE pathogenesis.
+
+ Sixteen (16) independent cohorts of various cell type-specific Cre recombinase expressing animals crossed to the \rr~mice to selectively restore IL-1R1 to a single cell type population were subjected to EAE. To determine whether IL-1R1 on endothelial cells is necessary and/or sufficient for EAE disease progression, multiple IL-1R1 conditional, cell-type-specific, restoration mouse lines were created and subjected to EAE induction. Commercially available C57BL/6 mice and \GR~mice that express IL-1R1 under endogenous promoters were used as positive controls as they express all endogenous IL-1R1. \rr~mice lack functional IL-1R1 and were used as negative controls as IL-1R1 is required for EAE pathogenesis \cite{badovinac_interleukin-1_1998}. \Tie~mice have IL-1R1 restricted to both endothelial cells and peripheral hematopoietic cells whereas \Sloco~restricts IL-1R1 to only endothelial cells. IL-1R1 was also conditionally deleted under the Tie2-promoter in \Tieflox~mice. EAE was induced on d0 and Hook's clinical scores were recorded daily from d7 to d55. \chg{Cumulative disease severity (area under the curve, AUC) and peak disease score were compared across genotypes, and the timing and penetrance of disease onset were evaluated jointly by Kaplan--Meier analysis of cumulative disease incidence with pairwise exact log-rank tests}{Area under the curve (AUC), days to disease  onset, percent disease incidence, peak disease score, and day of peak disease score were calculated to describe the disease progression and severity}. All genotypes were spread across the 16 cohorts and, therefore, pairwise \chg{post-hoc comparisons of all eleven genotypes were conducted within a single omnibus analysis, corrected for multiple comparisons across the entire comparison set, and}{Bonferroni post-hoc comparisons of all genotypes were conducted and} displayed together (Figs.\ref{fig:FigS1}A-\chg{D}{F}, Supplementary Table 1).
+
+\add{Across the full set of eleven genotypes, analysis of clinical disease metrics revealed a significant effect of genotype on both cumulative disease burden (AUC: Kruskal--Wallis $\chi^{2}(10) = 75.75$, $p = 3.4 \times 10^{-12}$) and peak disease score ($\chi^{2}(10) = 69.77$, $p = 4.9 \times 10^{-11}$), as well as on the day of disease onset ($\chi^{2}(7) = 35.63$, $p = 8.5 \times 10^{-6}$) and day of peak disease ($\chi^{2}(7) = 14.51$, $p = 0.043$) among the genotypes in which disease occurred (Fig.~\ref{fig:FigS1}, Supplementary Table 1). All pairwise statistics reported for Figures~\ref{fig:Fig1} and \ref{fig:Fig2} are drawn from this single omnibus analysis rather than from separate tests on genotype subsets; the figures display only the genotypes relevant to each comparison.}
+
+\del{Analysis of clinical disease metrics revealed a significant effect of genotype across all endpoints, including AUC (Kruskal--Wallis $\chi^{2}(10) = 75.75$, $p < 3.4 $x$ 10^{-12})$, day of disease onset ($\chi^{2}(10) = 78.97$, $7.8 $x$ 10^{-13}$), percent disease incidence (likelihood ratio $\chi^{2}(10) = 66.96$, $p < 1.704 $x$ 10^{-10}$), peak disease score ($\chi^{2}(10) = 69.77$, $p < 4.902 $x$ 10^{-11})$, and day of peak disease ($\chi^{2}(10) = 33.54$, $p < 0.0002207$).} To assess the role of endothelial IL-1R1, the aforementioned disease parameters were compared across WT, \GR, \rr, \Tie, \Sloco, and \Tieflox{} genotypes (Fig.~\ref{fig:Fig1}A-\chg{D}{F}).
+
+ WT and \GR{} mice consistently exhibited increased disease severity characterized by higher AUC (AUC: WT, 79.1 $\pm$ 8.8; \GR{}, 70.3 $\pm$ 11.1, Fig.~\ref{fig:Fig1}B), early disease onset (WT: \chg{13.8 $\pm$ 0.7}{16.7 $\pm$ 3.0} days; \GR{}: \chg{13.5 $\pm$ 0.7}{17.0 $\pm$ 3.5} days, Fig.~\ref{fig:Fig1}C), and nearly complete disease incidence (92.9\% \add{(13/14)} and 91.7\% \add{(11/12)}, respectively; Fig.~\ref{fig:Fig1}\chg{C}{D}), higher peak disease score (WT: 2.7 $\pm$ \chg{0.29}{1.08}; \GR{}: 2.66 $\pm$ \chg{0.28}{0.96}; Fig.~\ref{fig:Fig1}\chg{D}{E}) and a rapid onset to max score (WT: \chg{25.15 $\pm$ 3.51}{23.42 $\pm$ 3.68} days; \GR{}: \chg{22.45 $\pm$ 2.89}{24.58 $\pm$ 3.39} days\del{, Fig.~\ref{fig:Fig1}F}). No significant differences were observed between WT and \GR{} for any outcome \add{(AUC, peak score, and cumulative incidence: all adjusted $p = 1.00$)}, whereas \rr{}  mice were entirely protected from disease (\rr{}: AUC: 0.36 $\pm$ 0.17, onset day: N/A; incidence: 0\% \add{(0/20)}, peak score: 0.175 $\pm$ \chg{0.055}{0.224}\del{; and peak score day: 10.45 $\pm$ 3.6}; WT or \GR{} vs \rr{} all adjusted $p < 0.0001$ \add{for AUC and peak score, and $p \leq 4.7 \times 10^{-6}$ for cumulative incidence}).
+
+In regard to endothelial IL-1R1, \Tie{} mice, which have IL-1R1 restored on both endothelial and hematopoietic cells, and \Sloco{} mice which restrict IL-1R1 to only endothelial cells were subjected to EAE. \Tie{} displayed an intermediate phenotype, with increased cumulative disease severity (AUC: 37.9 $\pm$ 7.9), increased disease incidence (68.8\% \add{(11/16)}), increased peak disease score (\chg{1.97}{1.26} $\pm$ 0.314), and earlier disease onset (\chg{15.8 $\pm$ 2.4}{28.1 $\pm$ 5.0} days), relative to both \rr{} and \Sloco{} mice, which were both resistant to disease \add{(\Tie{} vs \rr{}: AUC $p = 0.004$, peak score $p = 0.004$, incidence $p = 3.6 \times 10^{-4}$; \Tie{} vs \Sloco{}: AUC $p = 0.003$, peak score $p = 0.002$, incidence $p = 0.058$)}. \add{Notably, \Tie{} mice were not statistically distinguishable from WT or \GR{} controls on any measure (all adjusted $p = 1.00$), indicating that combined endothelial and hematopoietic IL-1R1 largely restores disease.} Conditional deletion of endothelial and hematopoietic cell IL-1R1 using the \Tieflox{} mice, resulted in an attenuated disease severity. Compared to WT mice, \Tieflox{} mice had lower AUC (17.5 $\pm$ 16.5\add{; $p = 0.012$}), increased day to disease onset (\chg{34.5 $\pm$ 17.5}{49.88 $\pm$ 4.7} days) with a majority not exhibiting disease (75\% \add{disease-free, 2/8 affected; vs WT $p = 0.005$}), decreased disease peak score (0.81 $\pm$ 0.517\add{; $p = 0.042$ vs WT, $p = 0.078$ vs \GR{}}), and \chg{a later}{lower} day of peak score (\chg{36.5 $\pm$ 15.5}{16.5 $\pm$ 8.33} days). Collectively, these findings indicate that endothelial IL-1R1 expression alone is necessary, but not sufficient, to restore disease severity, suggesting that IL-1R1 signaling in additional cellular compartments is required for full disease pathogenesis.
+
+We further tested whether total levels of IL-1R1 gene expression affected EAE pathogenesis and severity by crossing \GR{} and \rr{} mice to generate \Grr{} mice. We have previously shown \Grr{} mice express half of the \textit{I1lr1} gene expression compared to GR{} \cite{liu_interleukin_2015}. In a small cohort of \GR{} and \Grr{} mice, EAE was induced and in this cohort all mice achieved disease onset of a score of >1 \add{(\GR{}: 5/5; \Grr{}: 4/4)}. \chg{Mann--Whitney tests indicate}{Kruskal--Wallis tests indicate} a non-statistically significant trend towards decreased severity as measured by AUC (\GR{}: 50.225 $\pm$ 3.47, \Grr{}: 32.437 $\pm$ 7.75\add{; $p = 0.111$}), but not \chg{cumulative disease incidence (log-rank $p = 0.119$)}{day of onset, peak day of disease,} or peak score \add{(\GR{}: 2.85 $\pm$ 0.10, \Grr{}: 2.38 $\pm$ 0.38; $p = 0.524$)} in \Grr{} mice compared to littermate \GR{} mice. \add{This cohort comprised only five \GR{} and four \Grr{} animals and is therefore underpowered to resolve a difference of the magnitude observed; the absence of a statistically significant effect should not be read as evidence that the genotypes are equivalent, and a larger cohort would be required to test this directly.} These data \chg{are consistent with, but do not establish,}{suggests} a gene-dosage effect of IL-1R1 on EAE severity (Fig.~\ref{fig:FigS2}A--\chg{D}{F}).
+
+\begin{figure*}
+\centering
+\includegraphics[width=0.8\textwidth]{Figure1.png}
+\caption{\textbf{Endothelial IL-1R1 is necessary, but not sufficient, for EAE pathogenesis.}
+Clinical scores (A), area under the curve (B), \chg{cumulative disease incidence (C), and peak disease score (D)}{day of disease onset (C), percent incidence (D), peak disease score (E), and day of peak score (F)} of WT, \GR{}, \Tie{}, \Sloco{}, \Tieflox{}, and \rr{} mice. \chg{Cumulative disease incidence (C) is shown as the percentage of animals that had developed disease by each day; final incidence and group assignment are indicated for each genotype.}{Percent incidence (D) is shown as the percentage of animals that developed disease (red) versus those that remained disease-free (grey).} Data represent mean $\pm$ SEM. \add{Sample sizes (animals developing disease / total animals per genotype): WT 13/14; \GR{} 11/12; \Tie{} 11/16; \Sloco{} 0/9; \Tieflox{} 2/8; \rr{} 0/20. }Individual data points represent biological replicates. \chg{AUC and peak disease score were compared using a Kruskal--Wallis test with Dunn's \textit{post hoc} test and Bonferroni correction for multiple comparisons; cumulative disease incidence was compared using pairwise exact log-rank tests with Benjamini--Hochberg correction. All tests were run across the full set of eleven genotypes (Fig.~\ref{fig:FigS1}, Supplementary Table 1); only the genotypes relevant to this comparison are displayed.}{Statistical comparisons were performed using a Kruskal--Wallis test with Dunn's \textit{post hoc} test and Bonferroni correction for multiple comparisons.} Letters above \chg{bars or beside incidence curves}{bars} denote statistically distinct groups ($\alpha = 0.05$); groups sharing the same letter are not significantly different from one another. AUC = area under the curve.}
+\label{fig:Fig1}
+\end{figure*}
+
+
+\subsection{Neuron, Myeloid, or T cell IL-1R1 signaling are not independently sufficient for EAE pathogenesis}
+
+Restriction of IL-1R1 to neuronal (\Camk\add{, \Vglut}), myeloid (\Lysm, \CxC), or conventional T cell (\Cd) cell types resulted in reduced disease severity (Figs.~\ref{fig:Fig2}A,B), \chg{delayed and incomplete disease onset (Fig.~\ref{fig:Fig2}C), and decreased peak score (Fig.~\ref{fig:Fig2}D)}{later disease onset(Fig.~\ref{fig:Fig2}C), decreased disease incidence(Fig.~\ref{fig:Fig2}D), decreased peak score(Fig.~\ref{fig:Fig2}E), an decreased days till peak score (Fig.~\ref{fig:Fig2}D)}, compared to WT and \GR{} mice. \Lysm{}, \Camk{}, and \Cd{} exhibited significantly lower AUC\del{, day to disease onset,}\add{ and} peak disease scores\del{, and day to peak disease} compared to WT and \GR{} \add{(AUC: all adjusted $p \leq 0.036$; peak score vs WT: all $p \leq 0.041$), and all three genotypes showed significantly delayed and reduced cumulative disease incidence relative to WT and \GR{} (all adjusted $p \leq 0.015$). Peak disease score differences relative to \GR{} reached significance only for \Camk{} ($p = 1.8 \times 10^{-4}$), with \Lysm{} ($p = 0.087$) and \Cd{} ($p = 0.058$) trending in the same direction}. \chg{\CxC{} mice were similarly affected, differing significantly from WT in cumulative disease incidence ($p = 0.018$); differences in AUC ($p = 0.064$) and peak disease score ($p = 0.098$) did not reach significance once corrected across the full comparison set.}{} Further, these groups did not differ from \rr{} \chg{in AUC or peak disease score}{} (all $p = 1.0000$)\add{, although \Cd{} and \Vglut{} mice did show a modest but significant increase in cumulative disease incidence relative to \rr{} (both 44\% (7/16), $p = 0.048$); the increase in \Lysm{} mice (29\% (4/14)) was not significant ($p = 0.634$)}, and no differences were observed among \Lysm{}, \CxC{}, \Camk{},\add{ \Vglut{},} and \Cd{} (all $p \geq 0.05$), indicating individual IL-1R1 on neurons, myeloid cells, or T cells is not sufficient for significant disease initiation or progression. 
+
+\begin{figure*}
+\centering
+     \includegraphics[width=0.8
+     \textwidth]{Figure2.png}
+      \caption{\textbf{Myeloid, neuron, or T-Cell cell-type-specific IL-1R1s are not sufficient, for EAE pathogenesis.} Clinical scores (A), area under the curve (B), \chg{cumulative disease incidence (C), and peak disease score (D)}{day of disease onset (C), percent incidence (D), peak disease score (E), and day of peak score (F)} of WT, \GR, \Lysm{}, \CxC{}, \Camk{}, \add{\Vglut{}, }\Cd{}, and \rr~ mice. \chg{Cumulative disease incidence (C) is shown as the percentage of animals that had developed disease by each day; final incidence and group assignment are indicated for each genotype.}{Percent incidence (D) is shown as the percentage of animals that developed disease (red) versus those that remained disease-free (grey).} Data represent mean $\pm$ SEM. \add{Sample sizes (animals developing disease / total animals per genotype): WT 13/14; \GR{} 11/12; \Lysm{} 4/14; \CxC{} 2/6; \Camk{} 0/9; \Vglut{} 7/16; \Cd{} 7/16; \rr{} 0/20. }Individual data points represent biological replicates. \chg{AUC and peak disease score were compared using a Kruskal-Wallis test with Dunn's post-hoc test and Bonferroni correction for multiple comparisons; cumulative disease incidence was compared using pairwise exact log-rank tests with Benjamini--Hochberg correction. All tests were run across the full set of eleven genotypes (Fig.~\ref{fig:FigS1}, Supplementary Table 1); only the genotypes relevant to this comparison are displayed.}{Statistical comparisons were performed using a Kruskal-Wallis test with Dunn's post-hoc test and Bonferroni correction for multiple comparisons.} Letters above \chg{bars or beside incidence curves}{bars} denote statistically distinct groups ($\alpha = 0.05$); groups sharing the same letter are not significantly different from one another. AUC = area under the curve.}
+      \label{fig:Fig2}
+\end{figure*}
+
+
+\subsection{Peripheral MOG-specific T cell expansion requires T cell IL-1R1, but CNS entry depends on both hematopoietic and endothelial IL-1R1 signaling}
+
+Whether the generation and CNS-directed migration of MOG-specific T Cells is dependent on endothelial, hematopoietic, or T cell IL-1R1 signaling has not been tested. To test this, we induced EAE in \GR, \rr, \Tie, and \Cd{} mice, scored disease severity, and collected leukocytes from the spleen or from the CNS at \chg{day 18, near the day of peak disease}{day of peak disease at day 20} \del{(Fig.\ref{fig:Fig3})}. Similar to the initial cohort (Fig.\ref{fig:FigS1}), analysis of AUC revealed a significant effect of genotype (Kruskal--Wallis $\chi^{2}(3) = 11.98$, $p = \chg{0.0074}{0.0007}$). Dunn's \textit{post hoc} test with Bonferroni correction identified a significant difference between \GR{} and \rr{} mice ($Z = 3.19$, $p = \chg{0.0085}{0.0043}$). No other pairwise comparisons reached statistical significance due to low sample size however, \chg{the majority of mice in the \GR{} (6/7) and \Tie{} (4/6) groups}{all mice in the \GR{} and \Tie{} groups} exhibited disease whereas \rr{} \add{(0/7)} and \Cd{} \add{(0/2)} did not\del{ (Fig.\ref{fig:Fig3}B)}. These results indicate that EAE was established in these cohorts in \chg{\GR{}}{WT} and \Tie{} mice but not \rr{} or \Cd{} mice, indicating again, that endothelial plus hematopoietic IL-1R1 but not T-Cell IL-1R1 signaling is sufficient for disease.
+
+To assess MOG-specific T cell reactivity, leukocytes were isolated from the spleen (Fig.\ref{fig:Fig3}\chg{A}{C}) or from the CNS (Fig.\ref{fig:Fig3}\chg{B}{D}) and were stimulated with media or with MOG (25 $\mu$g/mL) to initiate T Cell proliferation. \add{Proliferation is expressed as a stimulation index (SI) relative to the paired media control. Because each animal contributed multiple culture wells, $\log_{2}$-transformed SI values were analyzed at the well level using linear mixed-effects models with a random intercept for animal, so that wells were treated as nested within animals; genotypes were compared by Bonferroni-corrected pairwise contrasts, and the response to MOG within each genotype was compared with its paired media wells.}
+
+In the spleen, \chg{a mixed-effects model of $\log_{2}$(SI) revealed a significant effect of genotype on the MOG response ($F_{3,21.0} = 5.60$, $p = 0.0056$). Across the full design, effects of genotype ($F_{3,21.0} = 5.22$, $p = 0.0075$) and treatment ($F_{1,121} = 929.47$, $p < 0.0001$) and a genotype-by-treatment interaction ($F_{3,121} = 15.47$, $p < 0.0001$) were all significant}{aligned rank transform analysis revealed significant main effects of genotype ($F_{3,142} = 13.81$, $p < 0.0001$) and treatment ($F_{1,142} = 402.06$, $p < 0.0001$), as well as a significant genotype-by-treatment interaction ($F_{3,142} = 13.26$, $p < 0.0001$)}. Within each genotype, MOG treatment significantly increased \chg{proliferation}{responses} compared to media controls by \chg{approximately 5-fold in \GR{} (5.01 $\pm$ 0.59; $t_{121} = 20.10$), \Tie{} (4.99 $\pm$ 0.66; $t_{121} = 17.42$) and \Cd{} (4.73 $\pm$ 0.30; $t_{121} = 13.92$), whereas only a 2.7-fold increase was seen in cells from \rr{} mice (2.74 $\pm$ 0.49; $t_{121} = 10.70$; all $p < 0.0001$)}{5-fold in \GR{} ($t = 13.01$, $p < 0.0001$), \Tie{} ($t = 11.50$, $p < 0.0001$) and \Cd ($t = 9.11$, $p < 0.0001$) whereas only a 2.7-fold increase was seen in cells from \rr{} mice ($t = 7.03$, $p < 0.0001$)}. \del{\textit{post hoc} comparisons with Benjamini-Hochberg corrections of the genotype × treatment interaction revealed a robust effect of MOG stimulation across genotypes.} When comparing between genotypes with MOG stimulation, \rr{} responses were significantly \chg{lower than those of \GR{} ($t_{21} = 3.56$, $p = 0.011$) and \Tie{} mice ($t_{21} = -3.28$, $p = 0.021$), with a comparable difference from \Cd{} that did not survive correction ($t_{21} = -2.84$, $p = 0.058$)}{halved compared to \GR{} mice, \Cd{}, and \Tie{} (all $p < 0.0001$ ,Fig.\ref{fig:Fig3}C)}\add{; \GR{}, \Tie{}, and \Cd{} did not differ from one another (all $p = 1.00$; Fig.\ref{fig:Fig3}A)}. These data suggest that T cell IL-1R1 signaling is sufficient for enhanced peripheral MOG reactivity.
+
+In the CNS, \chg{a mixed-effects model of $\log_{2}$(SI) revealed a significant effect of genotype on the MOG response ($F_{3,30.5} = 72.23$, $p < 0.0001$). Across the full design, effects of genotype ($F_{3,62.0} = 25.43$, $p < 0.0001$) and treatment ($F_{1,61.1} = 100.60$, $p < 0.0001$) and a genotype-by-treatment interaction ($F_{3,61.1} = 26.90$, $p < 0.0001$) were all significant}{aligned rank transform analysis revealed significant main effects of genotype ($F_{3,59} = 20.32$, $p < 0.0001$) and treatment ($F_{1,59} = 57.030$, $p < 0.0001$), as well as a significant genotype-by-treatment interaction ($F_{3,59} = 18.999$, $p < 0.0001$)}. These findings indicate that MOG reactivity of CNS-\chg{infiltrating}{resident} lymphocytes differ\add{s} across genotypes\del{, with genotype-dependent differences in response to treatment}. \del{\textit{Post hoc} comparisons of the genotype × treatment interaction revealed treatment effects following Benjamini-Hochberg correction.} Compared to media controls, within-genotype comparisons indicated a significant increase in \chg{proliferation}{response} following MOG treatment in \GR{} ($t\chg{_{61} = 15.08}{=10.313}$, $p\chg{<0.0001}{<0.0001}$), a 6.5-fold increase, \chg{and in \Tie{} mice ($t_{61} = 4.65$, $p < 0.0001$), a 2.5-fold increase, whereas the smaller responses in \rr{} mice (1.6-fold; $t_{61} = 2.05$, $p = 0.044$) and \Cd{} mice (1.3-fold; $t_{61} = 1.74$, $p = 0.088$) were marginal or non-significant}{\Tie{} mice ($t=5.592, p< 0.0001$), a 3.3-fold increase, \rr{} mice ($t=2.669, p=0.0145$), a 1.6-fold increase, and \Cd{} ($t=3.152, p=0.0055$), a 1.3-fold increase}. Across genotypes stimulated with MOG, \chg{\GR{} proliferation was significantly greater than that of \Tie{} ($t_{30.6} = 6.43$), \rr{} ($t_{31.9} = 7.98$) and \Cd{} mice ($t_{29.7} = 14.08$; all $p < 0.0001$), and \Tie{} mice were in turn intermediate, with proliferation significantly greater than that of \rr{} ($t_{31.7} = -3.47$, $p = 0.0091$) and \Cd{} mice ($t_{29.7} = 6.39$, $p < 0.0001$)}{\GR{} and \Tie{} cell proliferation were significantly greater than \Cd (\GR{} vs \Cd{}: $t= -5.482$ , $p < 0.0001$, \Tie{} vs \Cd{}: $t= -3.083$,  $p = 0.0062$) and \rr{} (\GR{} vs \rr{}: $t= 4.168$, $p = 0.0003$, \Tie{} vs \rr{}:  $t= -2.402$, $p = 0.0273$)}. In contrast, \Cd{} and \rr{} mice did not differ significantly from one another under stimulation (\chg{$p = 1.00$}{all $p \geq 0.96$}). Together, these results indicate that CNS specific MOG-induced T cell proliferation is \chg{greatest in mice with intact IL-1R1 expression, partially preserved in \Tie{} mice, and}{preserved across multiple IL-1R1 expressing genotypes but are} significantly attenuated in \chg{\rr{} and \Cd{} mice}{\rr{} and \Cd{} mice}, suggesting that endothelial \add{and hematopoietic }IL-1R1 \chg{supports accumulation of}{drives migration of} MOG-specific T cells \chg{in}{to} the brain\add{, whereas T cell IL-1R1 alone does not support their migration to the brain}.
+
+\begin{figure*}
+\centering
+     \includegraphics[width=0.8
+     \textwidth]{Figure3.png}
+      \caption{\textbf{T cell IL-1R1 is sufficient for increased MOG-specific reactivity in the periphery but not the CNS.} \del{Hook's EAE clinical scores across 20 days (A) and calculated area under the curve (B). }Cell proliferation assays \add{in \GR{}, \rr{}, \Tie{}, and \Cd{} mice }in the spleen (\chg{A}{C}) or CNS (\chg{B}{D}) following stimulation with media (red) or 25$\mu$g/mL of MOG\add{, expressed as a stimulation index relative to the paired media control}. Data represent mean $\pm$ SEM. \add{Spleen: \GR{} $n = 8$ animals (24 wells), \rr{} $n = 7$ (21), \Tie{} $n = 6$ (18), \Cd{} $n = 4$ (12); CNS: \GR{} $n = 3$ animals (14 wells), \rr{} $n = 2$ (5), \Tie{} $n = 2$ (9), \Cd{} $n = 2$ (9). }\chg{Individual data points represent individual culture wells; wells from the same animal were treated as nested within that animal in all models (see Methods), and CNS preparations were pooled across mice of the same genotype where cell yield required it.}{Individual data points represent biological replicates.} \chg{Statistical comparisons were performed using linear mixed-effects models of $\log_{2}$-transformed stimulation indices with a random intercept for animal, with Bonferroni-corrected pairwise contrasts between genotypes and contrasts between MOG-stimulated and media wells within each genotype.}{Statistical comparisons were performed using a Kruskal-Wallis test with Dunn's post-hoc test and Bonferroni correction for multiple comparisons in A and B and Aligned Rank Transformation for C and D.} Letters above bars denote statistically distinct groups ($\alpha = 0.05$); groups sharing the same letter are not significantly different from one another.}
+      \label{fig:Fig3}
+\end{figure*}
+
+\subsection{Dual restoration of T cell and \add{CNS} endothelial IL-1R1 permits for delayed EAE pathogenesis.}
+
+To test whether \add{CNS} endothelial cell and CD-$4^+$ IL-1R1 signaling combine to induce EAE pathogenesis we crossed \Sloco{} with \Cd{} to generate \double{} mice. In these mice, IL-1R1 is restricted to conventional T cells until Cre recombinase activity is induced with a series of tamoxifen injections to restore \add{CNS} endothelial IL-1R1 expression in addition to the constitutive T cell IL-1R1 expression. WT, \Sloco{}, and \double{} mice were subjected to EAE and daily clinical scores were recorded for 55 days. Analysis of clinical disease metrics revealed a significant effect of genotype \chg{on cumulative disease burden (}{across all endpoints, including }\chg{AUC:}{AUC (}Kruskal--Wallis $\chi^{2}(2) = \chg{10.01}{9.4122}$, $p \chg{=0.0067}{< 0.01}$\add{)}\del{ , day of onset ($\chi^{2}(2) = 11.751$, $p < 0.003$), disease incidence (likelihood ratio $\chi^{2}(2) = 9.144621$, $p < 0.010$)}, \add{and }peak disease score ($\chi^{2}(2) = \chg{9.52}{9.5177}$, $p \chg{=0.0086}{< 0.01}$)\del{, and day of peak disease ($\chi^{2}(2) = 8.2565$, $p < 0.02$)}\add{, as well as on cumulative disease incidence (pairwise exact log-rank tests, all $p \leq 0.044$)}.
+
+Dunn's \textit{post hoc} test with Benjamini--Hochberg correction indicated that \double{} mice largely resembled WT mice in disease severity, exhibiting no significant differences in either overall disease burden (AUC: WT: 52.7 $\pm$ \chg{9.0}{8.9}; \double: \chg{27.4}{27} $\pm$ \chg{9.9}{8.9}\add{; $p = 0.51$}, Fig.\ref{fig:Fig4}B) or peak disease scores (\chg{WT: 3.67 $\pm$ 0.67; \double: 2.14 $\pm$ 0.49; $p = 0.76$, Fig.\ref{fig:Fig4}D}{WT: 23.6 $\pm$ 9.27 days; \double: 33.6 $\pm$ 5.19 days, Fig.\ref{fig:Fig4}E}) whereas \Sloco{} mice displayed a completely protected phenotype \add{and differed significantly from both WT (AUC $p = 0.008$, peak score $p = 0.013$) and \double{} mice (AUC $p = 0.0496$, peak score $p = 0.040$)}. Furthermore, \double{} mice exhibited a substantially higher disease incidence (\chg{81.8\% (9/11)}{72.7\%}) than \Sloco{} mice (0\% \add{(0/5)}), approaching the complete penetrance observed in WT mice (100\% \add{(3/3)}), \chg{and this difference from \Sloco{} mice remained significant following multiple-comparison correction (log-rank $p = 0.014$; Fig.\ref{fig:Fig4}C)}{though these differences did not remain significant following multiple-comparison correction (Fig.\ref{fig:Fig4}D)}. Interestingly, analysis of disease onset revealed \double{} \chg{mice developed disease nearly 30 days after WT mice, at approximately day 37 (Onset WT: 9.33 $\pm$ 1.86 days vs \double{}: 37.33 $\pm$ 2.85 days; Fig.\ref{fig:Fig4}C), yet subsequently reached clinical scores comparable to those of WT mice (Fig.\ref{fig:Fig4}A,D)}{developed disease over 30 days after WT mice around day 41 (Onset WT: 10.33 $\pm$ 1.85 days vs \double{}: 41.36 $\pm$ 3.07 days; Fig.\ref{fig:Fig4}C) and quickly reached comparable scores compared to WT mice (Fig.\ref{fig:Fig4}F)}. Altogether, these findings suggest that \add{CNS} endothelial and T cell IL-1R1 combine to generate EAE, however, the delay in disease onset indicates alternative mechanisms or additional IL-1R1 signaling partners.
+
+
+\begin{figure*}
+\centering
+     \includegraphics[width=0.8
+     \textwidth]{Figure4.png}
+      \caption{\textbf{Restoration of \add{CNS }endothelial and T cell IL-1R1 signaling permits a delayed EAE pathogenesis. } Clinical scores (A), Area under the curve (B), \chg{cumulative disease incidence (C), and peak disease score (D)}{days of disease onset (C), percent incidence (D), peak disease score (E), and day of peak score (F)} of WT, \Sloco, and \double~ mice. Data presented as mean \chg{$\pm$}{+/-} SEM. \add{Sample sizes (animals developing disease / total animals per genotype): WT 3/3; \Sloco{} 0/5; \double{} 9/11. }\add{Individual data points represent biological replicates. AUC and peak disease score were compared using a Kruskal--Wallis test with Benjamini--Hochberg-corrected pairwise comparisons; cumulative disease incidence was compared using pairwise exact log-rank tests. }Compact letter displays indicate statistically \chg{distinct groups ($\alpha = 0.05$)}{significant population}. AUC = area under the curve\add{.}}
+      \label{fig:Fig4}
+\end{figure*}
+
+\section{Conclusions}
+
+Here we used multiple cell type-specific IL-1R1 restoration mouse lines to delineate the compartmentalized influence and sufficiency of IL-1R1 signaling on EAE pathogenesis. In EAE, IL-1R1 is well known to be required for disease progression, as \textit{Il1r1}-deficient mice are resistant to disease as we show here similar to previous studies \cite{sutton_crucial_2006, sutton_interleukin-1_2009}. The unresolved question remains to be answered: Which cell type-specific IL-1R1 signaling is sufficient to permit EAE? IL-1R1 is known to be expressed by endothelial cells \cite{song_salient_2018, pare_il-1_2018, liu_cell-type-specific_2019}, peripheral myeloid cells \cite{spriggs_induction_1990, liu_interleukin_2015}, neurons \cite{nemeth_localization_2024},  astrocytes \cite{liu_cell-type-specific_2019}, stromal cells \cite{song_salient_2018}, and T cells \cite{chung_critical_2009, ronchi_experimental_2016,sutton_crucial_2006}, therefore each of the responses in these compartments should be isolated to identify their sufficiency to EAE. We have shown that restoration of IL-1R1 using the \textit{Tie2-}promoter allowed for EAE induction, \chg{albeit at a reduced severity and a potential reduction of disease incidence}{albeit at a reduced severity}, whereas peripheral immune cell IL-1R1 signaling was not sufficient. The \textit{Tie2} promoter is well known to be expressed in both vascular endothelial cells and hematopoietic cells \cite{liu_interleukin_2015}. Since endothelial IL-1R1 signaling is known to be important for the generation of EAE \cite{li_endothelial_2011, levesque_myeloid_2016}, we hypothesized that endothelial IL-1R1 signaling was sufficient to induce EAE phenotypes. However, in \Sloco{} mice where IL-1R1 is only restored to the endothelium, but not peripheral leukocytes, EAE did not occur demonstrating endothelial IL-1R1 signaling is not sufficient for EAE and disease induction requires a multi-cellular cooperation of IL-1R1 signaling. In mice with dual cell-type-specific cre recombinase expression to allow for both conventional T cell and endothelial IL-1R1 restoration, EAE induction is recovered with normal severity and incidence but displays a delayed onset phenotype. Cell proliferation assays of the spleen and CNS reveal that T cell IL-1R1 alone is sufficient for inducing  peripheral MOG-reactive T-cells but these MOG-responsive cells are present in the CNS without endothelial IL-1R1. Altogether, these findings support a two-compartment model in which T cell and endothelial IL-1R1 signaling together are sufficient to drive autoimmune pathologies. 
+
+
+\subsection{Autoreactive T cells and T cell IL-1R1}
+
+ The first compartment where IL-1R1 is required for EAE pathogenesis is the generation of MOG-specific T cells. IL-1R1 signaling on T cells has been established to permit MOG-specific T cells which are shown to be required for EAE \cite{ronchi_experimental_2016, chung_critical_2009, mufazalov_il1_2016}. 
+ Adoptive transfer of MOG-treated IL-1R1-deficient CD4$^+$ T cells to RAG$^{(-/-)}$ mice prevents robust EAE pathologies indicating that IL-1 signaling early on in disease development is require for the generation of MOG-specific cells and for the generation of EAE \cite{chung_critical_2009}. In our study, restoration of IL-1R1 in only T cells (\Cd) was sufficient for the generation of MOG-specific T cells in the periphery, but not in the CNS. Despite the production of MOG-specific T cells, \Cd{} mice were resistant to EAE with a majority of the mice failing to reach a disease severity score of >1. These data indicate IL-1R1 on T cells is sufficient to aid the production of MOG-reactive T cells but without other IL-1R1 expressing cell types the MOG-reactive T cells do not make it to the brain to initiate disease.
+ 
+
+\subsection{CNS immune cell recruitment and endothelial IL-1R1}
+
+The second compartment where IL-1R1 is required for EAE pathogenesis is at the endothelium comprising the blood brain/spinal cord barrier. Intravital imaging revealed that endothelial IL-1R1 directs adhesion of neutrophils to the spinal cord vasculature during EAE which was driven by the release of GM-CSF \cite{pare_il-1_2018}. Endothelial IL-1R1 signaling is well known to induce adhesion molecules, such as ICAM and VCAM, and promote leukocyte recruitment into the CNS \cite{li_endothelial_2011,liu_interleukin_2015, liu_cell-type-specific_2019}; however, a confounding factor in previous studies dissecting endothelial IL-1R1 contributions was the use of the \textit{Tie2}-promoter to down-regulate endothelial IL-1R1  which reduced IL-1R1 from all hematopoietic cells \cite{li_endothelial_2011}. To overcome this, recent studies selectively deleted IL-1R1 under a more specific endothelial promoter, \textit{Slco1c1-iCre}, and \add{CNS} endothelial IL-1R1 was determined as necessary for EAE \add{\cite{hauptmann_interleukin-1_2020}}. In this study \textit{Slco1c1-iCre} promoter was used to selectively restore endothelial IL-1R1 and we demonstrated definitively that endothelial IL-1R1 was not sufficient for disease progression. Taken together, these data indicate endothelial IL-1R1 as a necessary, but insufficient, compartment for EAE induction. 
+
+The meningeal space, including the glymphatics, also acts as an additional space for immune cell trafficking. Meningeal lymphatics aid the migration of antigen presenting cells to the draining cervical lymph nodes (sCLNs) and as a source of CD4$^+$ cells which allow for generation of brain antigen-mediated adaptive immunity (as reviewed \cite{kim_glymphatics_2025}). The brain's lymphatic vessels primarily express IL-1R1 on endothelial cells which could aid the migration of reactive T cells to the CNS through this compartment. Circumventricular organs (CVO) may also be a site of endothelial-dependent immune cell recruitment to the brain. The CVOs express IL-1R1 primarily on endothelial cells; however, due to their informal blood brain barrier CVOs may allow immune cells to passively traffic into the brain. During EAE increased number of CD4$^+$ and CD8$^+$ T cells are observed in multiple CVOs, such as the area postrema (AP), the subfornical organ (SFO), the organum vasculosum of the lamina terminalis (OVLT) and the median eminence (ME), but not the brain parenchyma, highlighting the CVOs as important site of immune cell trafficking in the brain during autoimmune disease \cite{schulz_circumventricular_2005}.
+
+The delayed onset of EAE in the \double{} mice can potentially be explained by T cells gaining access to the brain via alternative routes. The choroid plexus (Chplx) express high levels of IL-1R1 on both endothelial cells and non-endothelial cells, particularly the ventricular ependymal cells and stromal cells. Migration of cells into the brain from the ventricles is a understudied route of immune cell recruitment. Conditional deletion of IL-1R1 from endothelial cells, but not ventricular sources of IL-1R1, did not prevent IL-1$\beta$-induced immune cell recruitment into the CNS, highlighting the ventricular route of cell migration into the brain \cite{liu_cell-type-specific_2019}. Further, the Chplx is well known to aid lymphocyte recruitment to the CNS \cite{xu_choroid_2024} and indeed, in EAE, the choroid plexus acts as a reservoir of immune cells, particularly CD45$^{hi}$, CD4$^+$, and CD8$^+$ T cells, that remain in the Chplx across all stages of disease. Interestingly, the Chplx retains more CD45$^{hi}$ than the brain or spinal cord into the late chronic stages of disease indicating an actively retained source of leukocytes \cite{lazarevic_choroid_2023} that suggests reactivation of this locus could drive chronic pathophysiology. Whether Chplx IL-1R1 signaling is a crucial compartment for EAE pathology or whether it uniquely maintains or recruits myelin specific T cells critical for late stage disease progression remains to be determined.
+
+\subsection{Auxiliary immune cell IL-1R1 signaling and disease onset}
+
+While restoration of IL-1R1 only to endothelial and T cells permitted EAE induction it did so with a severely delayed onset. It is possible that IL-1R1 signaling in other immune cell populations act as auxiliary cells in the early stages of disease that progresses EAE to the full extent. Innate immune cells like neutrophils, monocytes, and dendritic cells all express IL-1R1. Ablation of neutrophils during EAE induction severely blunted disease onset indicating an influential role of innate immune activity in EAE progression \cite{aube_neutrophils_2014}. Blockade of IL-1R1 with IL-1Ra (Anakinra) during this early phase delayed the disease onset but did not stop EAE progression \cite{aube_neutrophils_2014} suggesting early innate immune signaling contributes to disease onset kinetics but disease onset can bypass these early stages innate immune activities. Neutrophils could indeed be pivotal MS pathology. In humans, elevated neutrophil populations, particularly TREM1$^+$ neutrophils, have recently been identified as a novel population in MS \cite{quan_single-cell_2024} suggesting that innate immune activity could be targeted to treat MS. Whether IL-1R1 signaling in neutrophils enhances migratory (i.e. TREM1) or other T cell polarizing factors to aid MS pathology has yet to be studied.  
+
+ T cell IL-1R1 signaling is known to aid the polarization of T cells. IL-1R1 signaling has been shown to induce an early stage Th17 cell which is a hallmark of EAE and MS. IL-1R1 on T cells in the periphery, as shown in this study, aids in the creation of MOG-specific T cells and others have shown IL-1R1 signaling on T cells has been established to permit early Th17 commitment via up-regulation of Ror$\gamma$t and IRF4 expression \cite{ronchi_experimental_2016}. Although we did not directly assess Th17 polarization, a limitation of this study, Th17 cells were likely induced in the \double{} and \Cd{} mice; however, without endothelial IL-1R1, Th17 polarization alone will not initiate disease. 
+ 
+   
+IL-1$\beta$ has been shown to directly promote activation of~ $\gamma\delta$T cells, through IL-1R1, to increase IL-17A expression early in disease which is crucial for EAE pathogenesis. McGinley et. al. show in the early stages of EAE, as early as 3-6hrs following induction, IL-1$\beta$ activates $\gamma\delta$Th17 cells in lymph nodes and these $\gamma\delta$T cells infiltrate the brain prior to  CD4$^+$ T cells around day 15, highlighting the quick onset of $\gamma\delta$T cells activity. IL-17A$^{-/-}$ mice or mice whose IL-17A has been blocked develop EAE at much lower rates than WT counterparts and have suppressed disease severity \cite{mcginley_interleukin-17a_2020}. Interestingly, IL-1$\beta$ administration to IL-17A$^{-/-}$ mice restored EAE susceptibility and delayed disease onset indicating IL-1R1-dependent routes of EAE pathogenesis independent of IL-17A. While this comprehensive study identified IL-1$\beta$-induced IL-17A-expressing $\gamma\delta$T cells as crucial for EAE initiation, the time course of the study never exceeded 28 days. We show that \double{} mice, which should not have $\gamma\delta$T cells IL-1R1 expression, still develop EAE; however, at a significantly later time point of 41 days after induction. Our data suggest this early feed forward loop, in which IL-1$\beta$ acts through IL-1R1 on $\gamma\delta$T cells to drive IL-17A-mediated IL-1R1$^+$ IL-1$\beta$$^+$ neutrophils  recruitment, can be bypassed; however it could set the rapid onset kinetics. Altogether, these data and the present study suggest that early activation of various auxiliary immune cells through IL-1R1 may drive a more rapid onset of EAE.
+
+It should be noted that this model of EAE relies on \textit{Bordetella pertussis} toxin as an adjuvant. The role of pertussis in EAE pathogenesis is thought to 1) activate the innate immune system to elicit Th17 expansion and 2) open the blood-brain barrier to permit autoreactive T cells into the CNS. Indeed, pertussis is known to stimulate IL-1$\beta$ from peripheral myeloid cells to drive Th17 expansion early in disease \cite{ronchi_experimental_2016} and endothelial IL-1R1 signaling from this increased IL-1$\beta$ in the periphery permits BBB permeability following EAE induction \cite{hauptmann_interleukin-1_2020}. Since the onset of disease in \double{} mice was severely delayed, we hypothesize that the mechanisms of EAE induction in these mice are independent of the initial pertussis-induced effects. It it worth further investigation into whether this delayed onset EAE bypasses the initial pertussis-induced inflammatory changes or if pertussis is, indeed, required.  
+
+
+Overall, here we dissected the cell type-specific effects of IL-1R1 in EAE pathogenesis. We found that T cell IL-1R1 is sufficient to generate MOG-specific T cells but that neither T cell nor endothelial IL-1R1 alone is sufficient for EAE and that only their combination drives disease onset, albeit delayed. Future work should define how EAE arises through endothelial and T cell IL-1R1 alone, \add{whether pathology differs based on cell-type specific IL-1R1 with histological based studies,} and future work should identify the additional IL-1R1 signals required for normal onset \chg{kinetics}{timing}. \add{Finally, this study was conducted exclusively in female mice, consistent with the female sex bias observed in multiple sclerosis. Whether the cell type-specific contributions of IL-1R1 defined here extend to male animals remains to be determined, and sex is an important variable for future studies of this pathway.}
+
+\section*{Funding Sources}
+This work was supported by the National Institute of Allergy and Infectious Diseases (NIAID) of the National Institutes of Health under grant number 1R21AI169218-01 to N.Q.
+
+\section*{CRediT authorship contribution statement}
+
+\textbf{D.P.N.:} Conceptualization, Formal analysis, Writing -- original draft, Writing -- review \& editing.
+\textbf{X.L.:} Conceptualization, Methodology, Investigation, Data curation, Writing -- review \& editing.
+\textbf{S.A.A.:} Investigation.
+\textbf{L.W.:} Methodology, Investigation, Data curation, Writing -- review \& editing.
+\textbf{L.OE.:} Methodology, Investigation, Data curation, Writing -- review \& editing.
+\textbf{M.C.M.:} Methodology, Investigation, Data curation.
+\textbf{S.M.:} Methodology, Investigation, Data curation.
+\textbf{A.W.:} Data curation, Writing -- review \& editing.
+\textbf{G.F.:} Methodology, Supervision, Project administration.
+\textbf{M.G.A.:} Methodology, Supervision, Project administration.
+\textbf{N.Q.:} Conceptualization, Methodology, Supervision, Project administration, Funding acquisition.
+
+
+\section*{Declaration of generative AI and AI-assisted technologies}
+
+During the preparation of this work, the authors used Claude (Opus 5 and 5.5, Anthropic) to assist with refactoring and tidying of R code used for data analysis and figure generation. All analyses were specified and executed by the authors, and all AI-generated code were reviewed, verified against the underlying data, and edited as needed. The authors reviewed and edited the content and take full responsibility for the content of the publication.
+
+
+
+
+
+\section{Supplementary Material}
+ \newcommand{\beginsupplement}{%
+        \setcounter{table}{0}
+        \renewcommand{\thetable}{S\arabic{table}}%
+        \setcounter{figure}{0}
+        \renewcommand{\thefigure}{S\arabic{figure}}%
+     }
+     
+\clearpage
+
+\beginsupplement
+\begin{figure*} 
+\centering
+     \includegraphics[width=1.0\textwidth]{FigureS1.png}
+      \caption{\textbf{Endothelial and hematopoietic cell IL-1R1 signaling are both required \add{for }EAE initiation and severity} Clinical scores (A), Area under the curve(AUC, B), \chg{cumulative disease incidence (C), and peak disease score (D)}{days of disease onset (C), percent incidence (D), peak disease score (E), and day of peak score (F)} of all genotypes tested. \add{Cumulative disease incidence (C) is shown as the percentage of animals that had developed disease by each day; final incidence and group assignment are indicated for each genotype. }Data represent mean $\pm$ SEM. \add{Sample sizes (animals developing disease / total animals per genotype): WT 13/14; \GR{} 11/12; \rr{} 0/20; \Tieflox{} 2/8; \Tie{} 11/16; \Sloco{} 0/9; \Lysm{} 4/14; \CxC{} 2/6; \Vglut{} 7/16; \Camk{} 0/9; \Cd{} 7/16; 140 animals in total. }Individual data points represent biological replicates. \chg{AUC and peak disease score were compared using a Kruskal-Wallis test with Dunn's post-hoc test and Bonferroni correction for multiple comparisons; cumulative disease incidence was compared using pairwise exact log-rank tests with Benjamini--Hochberg correction. All comparisons shown in Figures~\ref{fig:Fig1} and \ref{fig:Fig2} are drawn from these tests across the full set of eleven genotypes.}{Statistical comparisons were performed using a Kruskal-Wallis test with Dunn's post-hoc test and Bonferroni correction for multiple comparisons.} Letters above \chg{bars or beside incidence curves}{bars} denote statistically distinct groups ($\alpha = 0.05$); groups sharing the same letter are not significantly different from one another.}  
+      \label{fig:FigS1}
+\end{figure*}
+\clearpage
+\begin{figure*} 
+\centering
+     \includegraphics[width=1.0\textwidth]{FigureS2.png}
+      \caption{\textbf{Reduction of IL-1R1 expression results in a diminished disease severity.} Clinical scores (A), Area under the curve(AUC, B), \chg{cumulative disease incidence (C), and peak disease score (D)}{days of disease onset (C), percent incidence (D), peak disease score (E), and day of peak score (F)} of \chg{\GR{} and \Grr{}}{WT, \GR, \Tie, \Sloco, \Tieflox, and \rr~} mice. \add{Cumulative disease incidence (C) is shown as the percentage of animals that had developed disease by each day. }Data represent mean $\pm$ SEM. \add{Sample sizes (animals developing disease / total animals per genotype): \GR{} 5/5; \Grr{} 4/4. }Individual data points represent biological replicates. \chg{AUC and peak disease score were compared using exact Mann--Whitney (Wilcoxon rank-sum) tests, and cumulative disease incidence using an exact log-rank test; the resulting $p$-values are displayed on the corresponding panels.}{Statistical comparisons were performed using a Kruskal-Wallis test with Dunn's post-hoc test and Bonferroni correction for multiple comparisons.} \del{Letters above bars denote statistically distinct groups (α = 0.05); groups sharing the same letter are not significantly different from one another.}}  
+      \label{fig:FigS2}
+\end{figure*}
+
+
+\clearpage
+
+
+\bibliographystyle{ieeetr} 
+\bibliography{references.bib}
+\clearpage
+
+
+
+
+
+\end{document}
+
+ 
+%\end{thebibliography}
+
+
+\endinput
+%%
+%% End of file `elsarticle-template-num-names.tex'.
