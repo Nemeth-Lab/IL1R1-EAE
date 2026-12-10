@@ -1,4 +1,4 @@
-# IL1R1-EAE
+# Nemeth et al 2026 Combination of multiple cell type-specific IL-1R1 signaling contributes to the induction of EAE
 
 Repository for the data analysis and manuscript revisions associated with the
 IL1R1 EAE study.
